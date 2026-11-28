@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "isolatedModules": true
+  },
+  "include": [
+    "src/main.tsx",
+    "src/model.ts",
+    "src/Art.tsx",
+    "src/Estimate.tsx",
+    "src/FitStage.tsx",
+    "src/Plan.tsx",
+    "src/ProductView.tsx",
+    "src/Showroom.tsx",
+    "src/Sidebar.tsx",
+    "src/Volume.tsx"
+  ]
+}

@@ -1,0 +1,314 @@
+:root {
+  --paper: #faf9f5;
+  --ink: #25271f;
+  --olive: #707749;
+  --rule: #dfdfd3;
+  --forest: #303327;
+  --line: var(--rule);
+  --muted: #6a6d60;
+  background: var(--paper);
+  color: var(--ink);
+}
+body {
+  background: var(--paper);
+}
+header {
+  background: var(--paper);
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+  height: 76px;
+}
+header .sf-brand {
+  font-size: 30px;
+}
+header .navtitle,
+header .saved,
+header .mode select {
+  color: #595e50;
+}
+header .navdivider {
+  background: var(--rule);
+}
+.to-shop,
+.mode select {
+  border-radius: 28px;
+}
+.to-shop {
+  background: #e8eadb;
+  color: #434b33;
+  padding: 9px 16px;
+}
+.projectbar {
+  padding: 20px 24px;
+  border-radius: 22px;
+  background: linear-gradient(110deg, #e8e7d6, #f6f1e9);
+  border: 1px solid #e3e1d5;
+}
+.projectbar h1 {
+  font-weight: 550;
+  letter-spacing: -0.055em;
+}
+.panel,
+.dialogbox {
+  border-radius: 20px;
+  border-color: var(--rule);
+  background: #fffefa;
+  box-shadow: none;
+}
+.budget {
+  background: #eceddf;
+}
+.bigmoney {
+  color: #383e2f;
+}
+.progress i {
+  background: var(--olive);
+  transition: width 0.35s;
+}
+.side-tabs,
+.panelhead {
+  background: #fbfaf5;
+}
+.side-tabs button,
+.segment,
+.segment button,
+.outline,
+.primary,
+.zonebutton,
+.small button,
+.mobiletabs,
+.mobiletabs button {
+  border-radius: 24px;
+}
+.side-tabs .active,
+.segment .active,
+.mobiletabs .active {
+  background: #e4e7ce;
+  color: #3b422e;
+}
+.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.search,
+.square,
+.field input,
+.field textarea,
+.field select,
+.toolgroup {
+  border-radius: 11px;
+}
+.field input:disabled {
+  background: #f3f2e9;
+  color: #4f5447;
+}
+.board {
+  background-color: #f4f2e9;
+}
+.boardtools,
+.boardfoot {
+  padding-inline: 15px;
+}
+.planstatus {
+  background: #edf0e1;
+}
+.product,
+.miniart {
+  border-radius: 13px;
+}
+.productart {
+  padding: 0;
+  aspect-ratio: 1.35;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f2ede3;
+}
+.productart .sf-photo,
+.productart .model-photo {
+  width: 100%;
+  height: auto;
+  flex: none;
+}
+.model-photo {
+  width: 100%;
+  aspect-ratio: 1;
+  background: radial-gradient(ellipse at top, #fdfbf5, #ece7dc);
+}
+.miniart,
+.largeart {
+  overflow: hidden;
+}
+.largeart {
+  display: grid;
+  place-items: center;
+}
+.largeart > .sf-photo,
+.largeart > .model-photo {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 1;
+}
+.fixed-spec,
+.cal-box p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.sf-cardinfo small {
+  font-size: 12px;
+  color: #616657;
+}
+.terra-wrap {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+}
+.terra-frame {
+  width: 100%;
+  aspect-ratio: 1;
+  background-image: url("./terra-turn.png?inline");
+  background-size: 400% 200%;
+  background-repeat: no-repeat;
+}
+.sf-gallery .terra-wrap {
+  padding: 4%;
+}
+.sf-gallery:has(.terra-wrap) {
+  background: radial-gradient(ellipse at 45% 35%, #f8f1e4, #eee6d8);
+}
+.sf-stage.measuring {
+  cursor: crosshair;
+}
+.measure-dot {
+  pointer-events: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 24px;
+  border: 2px solid white;
+  background: #555f39;
+  color: white;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+.cal-box {
+  border: 1px solid var(--rule);
+  background: #f1f0e6;
+  border-radius: 15px;
+  padding: 14px;
+}
+.sf-hint {
+  max-width: 95%;
+}
+.sf-action:disabled {
+  opacity: 0.42;
+}
+.sf-object {
+  user-select: none;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sf-detail,
+  .sf-fit,
+  .sf-hero,
+  .sf-grid,
+  .projectbar,
+  .workspace > .panel,
+  .workspace > .right,
+  .dialogbox,
+  .roomforms,
+  .catalog,
+  .inspector,
+  .sf-filter,
+  .exportmenu,
+  .cal-box {
+    animation: arrive 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .sf-cardinfo,
+  .sf-photo,
+  .sf-action,
+  .sf-secondary,
+  .sf-light,
+  .sf-like,
+  .sf-nav button,
+  .sf-chips button,
+  .product,
+  .lineitem {
+    transition:
+      transform 0.19s,
+      background-color 0.19s,
+      box-shadow 0.19s;
+  }
+  .sf-action:active,
+  .sf-light:active,
+  .sf-like:active,
+  .primary:active {
+    transform: scale(0.965);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sf-productImage:hover > .sf-photo {
+    transform: scale(1.035);
+  }
+  .product:hover {
+    box-shadow: 0 4px 15px #38361912;
+  }
+  .sf-secondary:hover {
+    background: #efefe4;
+  }
+}
+@media (max-width: 800px) {
+  header {
+    height: 60px;
+  }
+  .projectbar {
+    padding: 15px 12px;
+  }
+  .mobiletabs {
+    background: #eeeede;
+    border-color: transparent;
+  }
+  .mobiletabs .active {
+    background: #272a22;
+    color: #fff;
+  }
+  .panelhead {
+    padding: 13px 14px;
+  }
+  header .sf-brand {
+    font-size: 23px;
+  }
+  header .sf-brand span {
+    width: 25px;
+    height: 26px;
+    font-size: 21px;
+  }
+  header .to-shop {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+  .sf-gallery .terra-wrap {
+    width: min(100%, 48dvh);
+  }
+}
+@media print {
+  .projectbar {
+    background: white;
+  }
+  .print {
+    color: black;
+  }
+}
