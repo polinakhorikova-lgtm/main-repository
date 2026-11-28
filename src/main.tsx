@@ -40,7 +40,9 @@ const Landing = React.lazy(() => import("./Landing"));
 import type { ApartmentDoc } from "./Apartment";
 import { propose } from "./arrangement";
 import "./atelier.css";
-import "./innovation.css";
+
+import "./theme.css";
+import ThemeToggle from "./ThemeToggle";
 
 class AppBoundary extends React.Component<
   React.PropsWithChildren,
@@ -86,12 +88,30 @@ function App() {
   const [doc, setDoc] = useState<ApartmentDoc>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("forma-apartment") || "null");
-      if (saved?.rooms?.length && !location.hash.startsWith("#plan=")) return saved;
+      if (Array.isArray(saved?.rooms) && !location.hash.startsWith("#plan=")) return saved;
     } catch {}
     return {rooms:[{id:"first",name:"Гостиная",x:0,y:0,project:p}],active:"first"};
   });
   const roomName = doc.rooms.find(r => r.id === doc.active)?.name || "Комната";
   const [before, setBefore] = useState<Project | null>(null);
+  const [removed, setRemoved] = useState<{item: Item; index: number; room: string} | null>(null);
+  function removeItem(id: string) {
+    const index = p.items.findIndex(item => item.id === id);
+    if (index < 0) return;
+    setRemoved({item:p.items[index], index, room:doc.active});
+    setP(prev => ({...prev, items:prev.items.filter(i=>i.id!==id)}));
+    setBefore(null);
+    select("");
+  }
+  function restoreItem() {
+    if (!removed || removed.room !== doc.active) return;
+    setP(prev => {
+      const items = [...prev.items];
+      items.splice(removed.index, 0, removed.item);
+      return {...prev, items};
+    });
+    setRemoved(null);
+  }
   function saveDoc(next: ApartmentDoc) {
     setDoc(next);
     try { localStorage.setItem("forma-apartment", JSON.stringify(next)); }
@@ -183,7 +203,7 @@ function App() {
     if (storefront)
       return (
         <Showroom
-        roomWidth={p.w}
+          roomWidth={p.w} roomName={roomName}
           add={add}
           plan={() => {
             showStorefront(false);
@@ -290,7 +310,7 @@ function App() {
         </nav>
         <div className="workspace" data-tab={tab}>
           <Sidebar p={p} patch={patch} add={add} notify={notify} />
-          <Plan
+          <Plan removeItem={removeItem}
             p={p}
             selected={sel}
             select={select}
@@ -300,7 +320,7 @@ function App() {
             setComment={setComment}
             addPin={(x, y) => setNote({ x, y })}
           />
-          <Estimate
+          <Estimate removeItem={removeItem}
             p={p}
             selected={sel}
             select={select}
@@ -308,6 +328,7 @@ function App() {
             change={change}
           />
         </div>
+        {removed?.room === doc.active && <div role="status" className="undo-item">Удалено: {removed.item.name} <button onClick={restoreItem}>Отменить</button></div>}
         <footer>
           <span>
             <LayoutDashboard />
@@ -482,6 +503,7 @@ if ("serviceWorker" in navigator) {
 }
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
+    <ThemeToggle />
     <AppBoundary>
       <React.Suspense fallback={<div className="startup-loading">Загрузка Forma…</div>}>
         <App />

@@ -15,6 +15,7 @@ import { ProductPhoto } from "./ProductView";
 import { Num } from "./Sidebar";
 import { money, type Item, type Project } from "./model";
 type Props = {
+  removeItem: (id:string)=>void;
   p: Project;
   selected: string;
   select: (id: string) => void;
@@ -26,7 +27,7 @@ export default function Estimate({
   selected,
   select,
   patch,
-  change,
+  change, removeItem,
 }: Props) {
   const [edit, setEdit] = useState(false),
     total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0),
@@ -202,12 +203,9 @@ export default function Estimate({
             </button>
             <button
               title="Удалить"
-              onClick={() => {
-                patch({ items: p.items.filter((a) => a.id !== i.id) });
-                select("");
-              }}
+              onClick={() => removeItem(i.id)}
             >
-              <Trash2 />
+              <Trash2 /> Удалить
             </button>
           </div>
         </section>
