@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Layers2,
@@ -10,11 +10,12 @@ import {
   ScanLine,
   ShieldCheck,
   TriangleAlert,
-  Compass,
 } from "lucide-react";
-import { size, type Item, type Project } from "./model";
+import { maxRoomSize, minimumRoomSide, size, type Item, type Project } from "./model";
 type Props = {
   p: Project;
+  preview?: boolean;
+  patch: (u: Partial<Project>) => void;
   selected: string;
   select: (id: string) => void;
   change: (id: string, u: Partial<Item>) => void;
@@ -23,20 +24,32 @@ type Props = {
   setComment: (v: boolean) => void;
   addPin: (x: number, y: number) => void;
 };
-function Drawing({ i }: { i: Item }) {
+function Drawing({ i, preview }: { i: Item; preview?: boolean }) {
   const { w, d, kind } = i;
+  if (i.demoShape === "rug") return (
+    <g fill="none" stroke="#9a786a">
+      <rect width={w} height={d} rx="5" fill="#e1c0a7" />
+      <rect x="5" y="5" width={w - 10} height={d - 10} rx="3" strokeWidth="2" />
+      <rect x="12" y="12" width={w - 24} height={d - 24} rx="2" strokeDasharray="3 3" />
+    </g>
+  );
+  if (i.demoShape === "tv") return <rect width={w} height={d} rx="3" fill="#30353a" stroke="#181a1c" />;
+  if (i.demoShape === "nightstand" || (preview && kind === "cabinet")) {
+    return <rect width={w} height={d} rx="2" fill="url(#timber)" stroke="#927653" />;
+  }
   if (kind === "sofa" || kind === "chair") {
+    const chair = kind === "chair";
     const n = kind === "sofa" ? 3 : 1;
     return (
-      <g stroke="#637664" strokeWidth="1.3">
-        <rect width={w} height={d} rx="9" fill="#8a9b84" />
+      <g stroke={chair ? "#81594f" : "#637664"} strokeWidth="1.3">
+        <rect width={w} height={d} rx="9" fill={chair ? "#af786b" : "#8a9b84"} />
         <rect
           x="5"
           y="3"
           width={w - 10}
           height={d * 0.22}
           rx="6"
-          fill="#adbaa2"
+          fill={chair ? "#d8a395" : "#adbaa2"}
         />
         {Array.from({ length: n }, (_, k) => (
           <g key={k}>
@@ -46,7 +59,7 @@ function Drawing({ i }: { i: Item }) {
               width={(w - 24) / n}
               height={d * 0.69}
               rx="6"
-              fill="url(#fabric)"
+              fill={chair ? "#c38f80" : "url(#fabric)"}
             />
             <path
               d={`M${17 + (k * (w - 24)) / n} ${d * 0.87} h${(w - 24) / n - 10}`}
@@ -62,7 +75,7 @@ function Drawing({ i }: { i: Item }) {
             width="12"
             height={d - 16}
             rx="5"
-            fill="#a1b096"
+            fill={chair ? "#d39a89" : "#a1b096"}
           />
         ))}
       </g>
@@ -110,6 +123,8 @@ function Drawing({ i }: { i: Item }) {
 }
 export default function Plan({
   p,
+  preview = false,
+  patch,
   selected,
   select,
   change,
@@ -118,11 +133,28 @@ export default function Plan({
   setComment,
   addPin,
 }: Props) {
-  const [iso, setIso] = useState(false),
+  const [iso, setIso] = useState(true),
+    [orbit, setOrbit] = useState({ angle: -32, tilt: 0.68, roll: 0 }),
     [zones, setZones] = useState(false),
-    [zoom, setZoom] = useState(1),
-    [pin, setPin] = useState("");
+    [zoom, setZoom] = useState(preview ? 1.25 : 1),
+    [pin, setPin] = useState(""),
+    [outlet, setOutlet] = useState<number | null>(null);
+  const seenOutlets = useRef(new Set<number>());
+  const displayedOrbit = useRef(orbit);
+  const orbitRequest = useRef<typeof orbit | null>(null);
+  const flick = useRef({ yaw: 0, roll: 0 });
+  const lastHover = useRef<{ x: number; y: number; time: number } | null>(null);
+  const resetFlick = () => {
+    flick.current = { yaw: 0, roll: 0 };
+    lastHover.current = null;
+  };
+  const displayedZoom = useRef(zoom);
+  const resize = useRef<{ side: "w" | "d"; start: number; value: number; inverse: DOMMatrix } | null>(null);
   const world = useRef<SVGGElement>(null),
+    rotation = useRef<{
+      x: number; y: number; angle: number; tilt: number; roll: number;
+      horizontalSwipe?: boolean;
+    } | null>(null),
     drag = useRef<{
       id: string;
       x: number;
@@ -140,26 +172,215 @@ export default function Plan({
     door = Math.min(86, w - 30, d),
     chosen = p.items.find((i) => i.id === selected),
     fault = problems[selected] || Object.values(problems)[0],
-    pad = Math.max(w, d) * 0.16;
+    unit = Math.max(1, Math.max(w, d) / 420),
+    pad = 48 * unit;
+  const { angle, tilt, roll } = orbit;
+  const radians = angle * Math.PI / 180;
+  const sin = Math.sin(radians);
+  const cos = Math.cos(radians);
+  const rollRadians = roll * Math.PI / 180;
+  const grid = Math.max(20, Math.ceil(Math.max(w, d) / 40 / 10) * 10);
+  const largestRise = Math.max(0, ...p.items.map((i) => Math.min(i.h, 200) * 0.52));
+  const diameter = Math.hypot(w, d) + 2 * pad;
+  useEffect(() => {
+    if (!preview) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    let lastFrame = performance.now();
+    let orbitTime = 0;
+    let yawSpeed = 0.014;
+    let rollSpeed = 0;
+
+    function animate(time: number) {
+      const elapsed = Math.max(0, Math.min(time - lastFrame, 50));
+      lastFrame = time;
+      const current = displayedZoom.current;
+      const scrollProgress = Math.min(1, Math.max(0, window.scrollY / window.innerHeight));
+      const target = reduceMotion.matches ? 1.25 : 1.25 - scrollProgress * 0.56;
+      if (current !== target) {
+        const eased = 1 - Math.exp(-elapsed / 95);
+        const next = Math.abs(target - current) < 0.001
+          ? target : current + (target - current) * eased;
+        displayedZoom.current = next;
+        setZoom(next);
+      }
+      const requested = orbitRequest.current;
+      const pose = displayedOrbit.current;
+      if (requested) {
+        const close = Math.abs(requested.angle - pose.angle) < 0.06 &&
+          Math.abs(requested.tilt - pose.tilt) < 0.0008 &&
+          Math.abs(requested.roll - pose.roll) < 0.04;
+        const response = 1 - Math.exp(-elapsed / 35);
+        const next = close || reduceMotion.matches ? requested : {
+          angle: pose.angle + (requested.angle - pose.angle) * response,
+          tilt: pose.tilt + (requested.tilt - pose.tilt) * response,
+          roll: pose.roll + (requested.roll - pose.roll) * response,
+        };
+        if (next === requested) orbitRequest.current = null;
+        displayedOrbit.current = next;
+        setOrbit(next);
+      }
+
+      if (!reduceMotion.matches && !requested && !rotation.current && !drag.current && !resize.current) {
+        const momentum = flick.current;
+        const previousPhase = orbitTime / 4200;
+        orbitTime += elapsed;
+        const tiltDelta = 0.032 * (Math.sin(orbitTime / 4200) - Math.sin(previousPhase));
+        const decay = Math.exp(-elapsed / 400);
+        flick.current = { yaw: momentum.yaw * decay, roll: momentum.roll * decay };
+        const response = 1 - Math.exp(-elapsed / 140);
+        yawSpeed += (0.014 + momentum.yaw - yawSpeed) * response;
+        rollSpeed += (momentum.roll - rollSpeed) * response;
+        const next = {
+          angle: (pose.angle + elapsed * yawSpeed) % 360,
+          tilt: Math.min(0.9, Math.max(0.36, pose.tilt + tiltDelta)),
+          roll: Math.max(-19, Math.min(19, pose.roll + elapsed * rollSpeed)),
+        };
+        displayedOrbit.current = next;
+        setOrbit(next);
+      } else {
+        yawSpeed = 0;
+        rollSpeed = 0;
+      }
+      frame = requestAnimationFrame(animate);
+    }
+
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [preview]);
+  const frameWidth = preview ? diameter * 1.23 : diameter;
+  const frameDepth = diameter * (preview ? 1.02 : 0.9);
+  const viewBox = iso
+    ? `${(w - frameWidth) / 2} ${(d - frameDepth) / 2 - largestRise} ${frameWidth} ${frameDepth + largestRise}`
+    : `${-pad} ${-pad} ${w + 2 * pad} ${d + 2 * pad}`;
+  const depth = (i: Item) => {
+    const bounds = size(i);
+    return (i.x + bounds.w / 2) * sin + (i.y + bounds.d / 2) * cos;
+  };
+  function adjustOrbit(angle: number, tilt: number, roll = 0) {
+    const next = {
+      angle: preview ? angle : angle % 360,
+      tilt: Math.max(0.36, Math.min(0.9, tilt)),
+      roll: Math.max(-19, Math.min(19, roll)),
+    };
+    if (preview) orbitRequest.current = next;
+    else setOrbit(next);
+  }
+  function project(x: number, y: number) {
+    const dx = x - w / 2;
+    const dy = y - d / 2;
+    const planeX = iso ? cos * dx - sin * dy : dx;
+    const planeY = iso ? tilt * (sin * dx + cos * dy) : dy;
+    return [
+      w / 2 + zoom * (Math.cos(rollRadians) * planeX - Math.sin(rollRadians) * planeY),
+      d / 2 + zoom * (Math.sin(rollRadians) * planeX + Math.cos(rollRadians) * planeY),
+    ];
+  }
+  function setDimension(side: "w" | "d", value: number) {
+    const next = Math.min(maxRoomSize, Math.max(minimumRoomSide(p, side), Math.round(value)));
+    if (next !== p[side]) patch({ [side]: next, source: "Ручной ввод" });
+  }
+  function finishGesture() {
+    if (resize.current || drag.current || rotation.current) resetFlick();
+    resize.current = null;
+    drag.current = null;
+    rotation.current = null;
+  }
+  function dimension(side: "w" | "d") {
+    const offset = 33 * unit;
+    const depthEdge = d + offset;
+    const widthEdge = iso ? -offset : w + offset;
+    const [x, y] = side === "w" ? project(0, depthEdge) : project(widthEdge, 0);
+    const [endX, endY] = side === "w" ? project(w, depthEdge) : project(widthEdge, d);
+    const length = Math.hypot(endX - x, endY - y);
+    const dx = (endX - x) / length;
+    const dy = (endY - y) / length;
+    const trim = Math.min(length * 0.1, 24 * unit);
+    const shortened = length - trim * 2;
+    const direction = Math.atan2(dy, dx) * 180 / Math.PI;
+    const midX = (x + endX) / 2;
+    const midY = (y + endY) / 2;
+    const outward = Math.sign((midX - w / 2) * -dy + (midY - d / 2) * dx) || 1;
+    const labelGap = 15 * unit;
+    const head = 8 * unit;
+    const arrow = `M0 0H${shortened} M${head} ${-head / 2}L0 0l${head} ${head / 2}
+      M${shortened - head} ${-head / 2}L${shortened} 0l${-head} ${head / 2}`;
+    return (
+      <g key={side} className="plan-dimension" role="slider" tabIndex={0}
+        aria-label={side === "w" ? "Длина комнаты" : "Ширина комнаты"}
+        aria-valuenow={p[side]} aria-valuemin={minimumRoomSide(p, side)}
+        aria-valuemax={maxRoomSize} aria-valuetext={`${p[side]} см`}
+        aria-orientation={side === "w" ? "horizontal" : "vertical"}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          const matrix = world.current?.getScreenCTM();
+          if (!matrix) return;
+          event.stopPropagation();
+          event.preventDefault();
+          setOutlet(null);
+          const inverse = matrix.inverse();
+          const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
+          resize.current = { side, start: side === "w" ? at.x : at.y, value: p[side], inverse };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onKeyDown={(event) => {
+          const values: Record<string, number> = {
+            ArrowLeft: p[side] - 5, ArrowDown: p[side] - 5,
+            ArrowRight: p[side] + 5, ArrowUp: p[side] + 5,
+            Home: minimumRoomSide(p, side), End: maxRoomSize,
+          };
+          if (!Object.hasOwn(values, event.key)) return;
+          event.stopPropagation();
+          event.preventDefault();
+          setDimension(side, values[event.key]);
+        }}
+      >
+        <g transform={`translate(${x + dx * trim} ${y + dy * trim}) rotate(${direction})`}>
+          <path className="dimension-hit" d={`M0 0H${shortened}`} strokeWidth={22 * unit} />
+          <path className="dimension-line" d={arrow} strokeWidth={2.8 * unit} />
+        </g>
+        <text x={midX - dy * labelGap * outward} y={midY + dx * labelGap * outward} fontSize={11 * unit}
+          strokeWidth={5 * unit} dominantBaseline="central" textAnchor="middle">
+          {p[side]} см
+        </text>
+      </g>
+    );
+  }
   const scene = (
     <g ref={world}>
       <defs>
+        <pattern id="laminate" width="180" height="76" patternUnits="userSpaceOnUse"
+          patternTransform="rotate(16)">
+          <rect width="180" height="76" fill="#ead4b0" />
+          <path d="M31 0h88v19H31Z M59 38h77v19H59Z" fill="#e4c8a1" />
+          <path d="M0 19h65v19H0Z M147 19h33v19h-33Z M22 57h93v19H22Z" fill="#f0dfc1" />
+          <path d="M0 0h180M0 19h180M0 38h180M0 57h180M31 0v19m88-19v19
+            M65 19v19m82-19v19M59 38v19m77-19v19M22 57v19m93-19v19"
+            fill="none" stroke="#9d7955" strokeWidth=".76" opacity=".62" />
+          <path d="M4 5q11-3 22 0m9 5c22-7 27-8 38-4s22 5 41-1m13 8q24-9 49-5
+            M42 14q16-5 27-2t29 1M2 28c19 6 27-5 43-5s11 3 16 4M70 31q17-12 42-7t30 3
+            M75 33q14-5 26-4m50-5q12 7 25 4M4 43q19 9 49 1m13 2c14 6 24 7 35 1s19-4 30 0
+            M69 50q17 8 41 1m31-4q20 11 34 1M4 65q6-2 13 0m11 5q18-12 39-8t41 3
+            M31 72q16-6 35-5m53-3q19 12 40 4t18-2M122 70q14 3 26 1"
+            fill="none" stroke="#986d48" strokeWidth=".9" opacity=".48" />
+          <g fill="none" stroke="#a6794d" strokeWidth=".7" opacity=".65">
+            <ellipse cx="80" cy="9" rx="5" ry="1.5" />
+            <ellipse cx="98" cy="48" rx="4.5" ry="1.3" />
+            <ellipse cx="150" cy="69" rx="5.5" ry="1.6" />
+          </g>
+        </pattern>
         <pattern
           id="floor"
-          width="65"
-          height="20"
+          width={grid}
+          height={grid}
           patternUnits="userSpaceOnUse"
         >
-          <rect width="65" height="20" fill="#ece5d6" />
+          <rect width={grid} height={grid} fill="white" />
           <path
-            d="M0 0H65 M0 10H65 M18 0V10 M51 10V20"
-            stroke="#c4b9a4"
-            strokeWidth=".65"
-          />
-          <path
-            d="M4 4h9 M25 15h16 M38 6h18"
-            stroke="#d7cfbd"
-            strokeWidth=".6"
+            d={`M0 ${grid}V0H${grid}`}
+            fill="none"
+            stroke="#171717"
+            strokeWidth=".75"
           />
         </pattern>
         <pattern id="fabric" width="3" height="3" patternUnits="userSpaceOnUse">
@@ -186,67 +407,41 @@ export default function Plan({
         y="-3"
         width={w + 6}
         height={d + 6}
-        fill="url(#floor)"
-        stroke="#475047"
+        fill={preview ? "url(#laminate)" : "url(#floor)"}
+        stroke="#202020"
         strokeWidth="7"
       />
-      <path d={`M24 ${d}h${door}`} stroke="#ece5d6" strokeWidth="9" />
+      <path d={`M24 ${d}h${door}`} stroke="white" strokeWidth="9" />
       <path
         d={`M24 ${d}v-${door} A${door} ${door} 0 0 1 ${24 + door} ${d}Z`}
         fill={zones ? "#8da68644" : "none"}
-        stroke="#939784"
+        stroke="#777"
         strokeDasharray="3 2"
         strokeWidth="1.3"
       />
-      <path d={`M24 ${d}v-${door}`} stroke="#586356" strokeWidth="3" />
-      <g stroke="#587e85" fill="#dfedf0">
-        <rect x={w * 0.5} y="-6" width={w * 0.31} height="6" />
-        <path d={`M${w * 0.5} -3h${w * 0.31} M${w * 0.655} -6v6`} />
-      </g>
-      {[0.28, 0.73].map((v) => (
-        <g
-          key={v}
-          transform={`translate(${w} ${d * v})`}
-          stroke="#566459"
-          fill="#f4f4e9"
-        >
-          <circle r="4" />
-          <path d="M-1 -2v3 M1 -2v3" />
-        </g>
-      ))}
-      <g
-        fill="#606c62"
-        fontSize="10"
-        textAnchor="middle"
-        fontFamily="monospace"
-      >
-        <path
-          d={`M0 -19v-10 M0 -24H${w} M${w} -19v-10 M-20 0h-10 M-25 0V${d} M-20 ${d}h-10`}
-          fill="none"
-          stroke="#849187"
-        />
-        <rect x={w / 2 - 24} y="-32" width="48" height="14" fill="#f5f6ef" />
-        <text x={w / 2} y="-21">
-          {w} см
-        </text>
-        <g transform={`translate(-25 ${d / 2}) rotate(-90)`}>
-          <rect x="-23" y="-9" width="46" height="13" fill="#f5f6ef" />
-          <text y="2">{d} см</text>
-        </g>
+      <path d={`M24 ${d}v-${door}`} stroke="#242424" strokeWidth="3" />
+      <g stroke="#527083" fill="#d7effb" aria-label="Окно">
+        <title>Окно</title>
+        <rect x={w * 0.5} y={-7 * unit} width={w * 0.31} height={8 * unit} />
+        <path d={`M${w * 0.5} ${-3 * unit}h${w * 0.31} M${w * 0.655} ${-7 * unit}v${8 * unit}`} />
       </g>
       {[...p.items]
-        .sort((a, b) => (iso ? a.y - a.x * 0.625 - (b.y - b.x * 0.625) : 0))
+        .sort((a, b) => Number(b.demoShape === "rug") - Number(a.demoShape === "rug") || (iso ? depth(a) - depth(b) : 0))
         .map((i) => {
           const j = p.items.indexOf(i),
             s = size(i),
-            rise = iso ? Math.min(i.h, 180) * 0.48 : 0,
-            hx = rise * 0.53,
-            hy = -rise * 0.85,
+            rise = iso ? Math.min(i.h, 200) * 0.52 / tilt : 0,
+            hx = -sin * rise,
+            hy = -cos * rise,
+            sideX = hx >= 0 ? 0 : s.w,
+            sideY = hy >= 0 ? 0 : s.d,
             active = selected === i.id,
             color = problems[i.id] ? "#cb534a" : "#407ec3";
           return (
             <g
               key={i.id}
+              className="plan-piece"
+              aria-label={i.name}
               transform={`translate(${i.x} ${i.y})`}
               style={{
                 cursor: comment ? "crosshair" : i.locked ? "pointer" : "grab",
@@ -254,8 +449,9 @@ export default function Plan({
               onPointerDown={(e) => {
                 if (comment) return;
                 e.stopPropagation();
+                setOutlet(null);
                 select(i.id);
-                if (i.locked || iso) return;
+                if (i.locked) return;
                 const at = point(e);
                 drag.current = { id: i.id, x: at.x, y: at.y, ox: i.x, oy: i.y };
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -272,15 +468,15 @@ export default function Plan({
                   strokeDasharray="4 4"
                 />
               )}
-              {iso && (
+              {iso && i.demoShape !== "rug" && (
                 <g stroke="#737767" strokeWidth="1">
                   <polygon
-                    points={`0,${s.d} ${s.w},${s.d} ${s.w + hx},${s.d + hy} ${hx},${s.d + hy}`}
-                    fill={i.kind === "sofa" ? "#84917a" : "#ac9373"}
+                    points={`0,${sideY} ${s.w},${sideY} ${s.w + hx},${sideY + hy} ${hx},${sideY + hy}`}
+                    fill={i.demoShape === "tv" ? "#24282e" : i.kind === "sofa" ? "#84917a" : i.kind === "chair" ? "#8f685f" : "#ac9373"}
                   />
                   <polygon
-                    points={`0,0 0,${s.d} ${hx},${s.d + hy} ${hx},${hy}`}
-                    fill={i.kind === "sofa" ? "#707e69" : "#947957"}
+                    points={`${sideX},0 ${sideX},${s.d} ${sideX + hx},${s.d + hy} ${sideX + hx},${hy}`}
+                    fill={i.demoShape === "tv" ? "#343940" : i.kind === "sofa" ? "#707e69" : i.kind === "chair" ? "#77524c" : "#947957"}
                   />
                 </g>
               )}
@@ -288,9 +484,9 @@ export default function Plan({
                 <g
                   transform={`translate(${s.w / 2} ${s.d / 2}) rotate(${i.angle}) translate(${-i.w / 2} ${-i.d / 2})`}
                 >
-                  <Drawing i={i} />
+                  <Drawing i={i} preview={preview} />
                 </g>
-                {(active || problems[i.id]) && (
+                {!preview && (active || problems[i.id]) && (
                   <rect
                     x="-2"
                     y="-2"
@@ -302,7 +498,7 @@ export default function Plan({
                     strokeDasharray={active ? "" : "5 2"}
                   />
                 )}
-                <g transform={`translate(${s.w / 2} ${s.d / 2})`}>
+                {!preview && <g transform={`translate(${s.w / 2} ${s.d / 2})`}>
                   <circle r="10" fill="#fcfbf4" stroke="#929b8d" />
                   <text
                     textAnchor="middle"
@@ -313,7 +509,7 @@ export default function Plan({
                   >
                     {String(j + 1).padStart(2, "0")}
                   </text>
-                </g>
+                </g>}
                 {active && !i.locked && !comment && (
                   <g
                     transform={`translate(${s.w + 2} -2)`}
@@ -354,12 +550,9 @@ export default function Plan({
     </g>
   );
   return (
-    <section className="plan panel">
-      <div className="panelhead">
-        <h2>
-          <ScanLine />
-          План комнаты
-        </h2>
+    <section className={preview ? "plan panel sf-home-room" : "plan panel"}>
+      {!preview && <div className="panelhead">
+        <h2><ScanLine /> План комнаты</h2>
         <div className="segment">
           {[false, true].map((v) => (
             <button
@@ -372,15 +565,15 @@ export default function Plan({
             </button>
           ))}
         </div>
-      </div>
+      </div>}
       <div className="board">
-        {fault && (
+        {!preview && fault && (
           <div className="floatingwarning" role="status">
             <TriangleAlert />
             {fault}
           </div>
         )}
-        <div className="boardtools">
+        {!preview && <div className="boardtools">
           <div className="toolgroup">
             <button
               title="Выбор предмета"
@@ -403,13 +596,52 @@ export default function Plan({
           >
             <Layers2 /> Зоны проходов
           </button>
-        </div>
+        </div>}
         <svg
+          onPointerDownCapture={preview ? () => {
+            orbitRequest.current = null;
+            resetFlick();
+          } : undefined}
+          onKeyDownCapture={preview ? resetFlick : undefined}
           className="floorplan"
-          style={{ cursor: comment ? "crosshair" : "default" }}
+          style={{ cursor: comment ? "crosshair" : iso ? "grab" : "default" }}
           aria-label="Интерактивный план комнаты"
-          viewBox={`${-pad} ${-pad} ${w + 2 * pad} ${d + 2 * pad}`}
+          viewBox={viewBox}
+          tabIndex={iso ? 0 : undefined}
+          onKeyDown={(e) => {
+            if (!iso) return;
+            const step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[e.key];
+            if (!step) return;
+            e.preventDefault();
+            const pose = orbitRequest.current ?? orbit;
+            adjustOrbit(pose.angle + step[0], pose.tilt + step[1], pose.roll);
+          }}
+          onPointerDown={(e) => {
+            if (!iso || comment || e.button !== 0) return;
+            e.preventDefault();
+            setOutlet(null);
+            rotation.current = { x: e.clientX, y: e.clientY, angle, tilt, roll };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
           onPointerMove={(e) => {
+            const resizing = resize.current;
+            if (resizing) {
+              const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(resizing.inverse);
+              const position = resizing.side === "w" ? at.x : at.y;
+              setDimension(resizing.side, resizing.value + position - resizing.start);
+              return;
+            }
+            const from = rotation.current;
+            if (from) {
+              const dx = e.clientX - from.x;
+              const dy = e.clientY - from.y;
+              if (preview && e.pointerType === "touch" && from.horizontalSwipe === undefined) {
+                if (Math.hypot(dx, dy) < 8) return;
+                from.horizontalSwipe = Math.abs(dx) >= Math.abs(dy);
+              }
+              if (from.horizontalSwipe === false) return;
+              adjustOrbit(from.angle + dx * 0.65, from.tilt + dy * 0.003, preview ? from.roll + dy * 0.15 : 0);
+            }
             const g = drag.current;
             if (g) {
               const at = point(e);
@@ -417,10 +649,25 @@ export default function Plan({
                 x: Math.round(g.ox + at.x - g.x),
                 y: Math.round(g.oy + at.y - g.y),
               });
+            } else if (preview && !from && e.pointerType === "mouse" && !e.buttons) {
+              const at = { x: e.clientX, y: e.clientY, time: performance.now() };
+              const last = lastHover.current;
+              lastHover.current = at;
+              if (!last || at.time - last.time > 90) return;
+              const span = Math.max(12, at.time - last.time);
+              const vx = (at.x - last.x) / span;
+              const vy = (at.y - last.y) / span;
+              if (Math.hypot(vx, vy) < 0.8) return;
+              flick.current = {
+                yaw: Math.max(-0.085, Math.min(0.085, vx * 0.032)),
+                roll: Math.max(-0.025, Math.min(0.025, vy * 0.012)),
+              };
             }
           }}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
+          onPointerLeave={() => { lastHover.current = null; }}
+          onLostPointerCapture={finishGesture}
+          onPointerUp={finishGesture}
+          onPointerCancel={finishGesture}
           onClick={(e) => {
             if (comment) {
               const at = point(e);
@@ -429,19 +676,51 @@ export default function Plan({
             }
           }}
         >
+          {!comment && (
+            <g aria-label="Размеры комнаты">
+              {dimension("w")}
+              {dimension("d")}
+            </g>
+          )}
           <g
-            transform={`translate(${w / 2} ${d / 2}) scale(${zoom * (iso ? 0.82 : 1)}) ${iso ? "scale(1 .68) rotate(-32)" : ""} translate(${-w / 2} ${-d / 2})`}
+            transform={`translate(${w / 2} ${d / 2}) scale(${zoom}) ${iso ? `rotate(${roll}) scale(1 ${tilt}) rotate(${angle})` : ""} translate(${-w / 2} ${-d / 2})`}
           >
-            {iso && (
-              <rect x="-6" y="9" width={w + 12} height={d + 6} fill="#8c9382" />
+            {iso && !preview && (
+              <rect x="-6" y="5" width={w + 12} height={d + 6} fill="#525252" />
             )}
             {scene}
           </g>
+          {[0.28, 0.73].map((position, index) => {
+            const [x, y] = project(w + 7 * unit, d * position);
+            const towardCenter = x > w / 2 ? -1 : 1;
+            const open = outlet === index;
+            return (
+              <g key={position} className="plan-outlet" aria-label="Розетка"
+                transform={`translate(${x} ${y}) scale(${unit})`}
+                onPointerDown={(event) => { if (!comment) event.stopPropagation(); }}
+                onPointerEnter={(event) => {
+                  if (event.pointerType !== "mouse" || event.buttons || comment ||
+                    resize.current || rotation.current || drag.current || seenOutlets.current.has(index)) return;
+                  seenOutlets.current.add(index);
+                  setOutlet(index);
+                }}
+                onPointerLeave={() => setOutlet((shown) => shown === index ? null : shown)}
+              >
+                <circle r="8" fill="transparent" />
+                <g className={open ? "outlet-symbol open" : "outlet-symbol"}>
+                  <circle r="4.5" fill="white" stroke="#242424" strokeWidth="1.2" />
+                  <circle cx="-1.5" r=".7" fill="#242424" />
+                  <circle cx="1.5" r=".7" fill="#242424" />
+                </g>
+                {open && <text x={towardCenter * 13} y="0" dominantBaseline="central"
+                  textAnchor={towardCenter === -1 ? "end" : "start"}>
+                  Розетка
+                </text>}
+              </g>
+            );
+          })}
         </svg>
-        <div className="boardfoot">
-          <span className="north">
-            <Compass size={18} /> С
-          </span>
+        {!preview && <div className="boardfoot">
           <div className="toolgroup">
             <button
               title="Уменьшить"
@@ -452,17 +731,18 @@ export default function Plan({
             <span>{Math.round(zoom * 100)}%</span>
             <button
               title="Увеличить"
-              onClick={() => setZoom(Math.min(2, zoom + 0.1))}
+              disabled={zoom >= 1}
+              onClick={() => setZoom(Math.min(1, zoom + 0.1))}
             >
               <Plus />
             </button>
-            <button title="Вписать план" onClick={() => setZoom(1)}>
+            <button title="Вписать план" onClick={() => { setZoom(1); adjustOrbit(-32, 0.68); }}>
               <Maximize />
             </button>
           </div>
-        </div>
+        </div>}
       </div>
-      <div className={"planstatus " + (fault ? "danger" : "")}>
+      {!preview && <div className={"planstatus " + (fault ? "danger" : "")}>
         {fault ? <TriangleAlert /> : <ShieldCheck />}
         <span>
           {pin
@@ -471,8 +751,8 @@ export default function Plan({
               ? "Кликните по плану, чтобы оставить заметку"
               : fault || "Свободные проходы · конфликтов нет"}
         </span>
-      </div>
-      <div className="planlegend">
+      </div>}
+      {!preview && <div className="planlegend">
         <span>
           <i className="dot sage" />К закупке
         </span>
@@ -483,7 +763,7 @@ export default function Plan({
         <span className="ml-auto">
           {chosen ? "Выбран 1 объект" : "Размеры в см"}
         </span>
-      </div>
+      </div>}
     </section>
   );
 }

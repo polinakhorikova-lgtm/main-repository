@@ -12,6 +12,7 @@ export type Product = {
   url: string;
 };
 export type Item = Product & {
+  demoShape?: "rug" | "tv" | "nightstand";
   id: string;
   x: number;
   y: number;
@@ -167,8 +168,43 @@ export function demo(): Project {
     ],
   };
 }
+export function homepageDemo(): Project {
+  const room = demo();
+  return {
+    ...room,
+    w: 570,
+    d: 490,
+    items: [
+      { ...makeItem(catalog[1], 135, 163), name: "Палас", w: 296, d: 203, h: 2, demoShape: "rug" },
+      { ...room.items[2], x: 26, y: 38, angle: 0, locked: false },
+      { ...room.items[0], x: 165, y: 359 },
+      { ...room.items[1], x: 222, y: 236, w: 100, d: 54, h: 44 },
+      { ...makeItem(catalog[2], 425, 183), angle: 90 },
+      { ...makeItem(catalog[3], 425, 367), name: "Тумбочка", w: 56, d: 48, h: 48, demoShape: "nightstand" },
+      { ...makeItem(catalog[4], 208, 38), name: "Телевизор", w: 130, d: 23, h: 92, demoShape: "tv" },
+    ],
+  };
+}
 export const size = (i: Item) =>
   i.angle % 180 ? { w: i.d, d: i.w } : { w: i.w, d: i.d };
+export const minRoomSize = 120;
+export const maxRoomSize = 2000;
+export const roomSize = (n: number) =>
+  Math.min(maxRoomSize, Math.max(minRoomSize, Math.round(n)));
+export function minimumRoomSide(p: Project, side: "w" | "d") {
+  return Math.min(p[side], p.items.reduce(
+    (minimum, item) => Math.max(minimum, Math.ceil(size(item)[side])),
+    minRoomSize,
+  ));
+}
+export function keepInRoom(i: Item, { w, d }: Project): Item {
+  const bounds = size(i);
+  return {
+    ...i,
+    x: Math.max(0, Math.min(i.x, w - bounds.w)),
+    y: Math.max(0, Math.min(i.y, d - bounds.d)),
+  };
+}
 export function issues(p: Project) {
   const problems: Record<string, string> = {};
   for (const a of p.items) {
@@ -240,7 +276,16 @@ export function load(): Project {
   ]) {
     try {
       const p = JSON.parse(read() || "null");
-      if (valid(p)) return {...p,items:(p as Project).items.map(i=>{const c=!i.owned&&catalog.find(c=>c.kind===i.kind&&c.name===i.name);return c?{...i,w:c.w,d:c.d,h:c.h}:i})};
+      if (valid(p)) {
+        const room: Project = { ...p, w: roomSize(p.w), d: roomSize(p.d), h: roomSize(p.h) };
+        return {
+          ...room,
+          items: room.items.map((i) => {
+            const c = !i.owned && catalog.find((product) => product.kind === i.kind && product.name === i.name);
+            return keepInRoom(c ? { ...i, w: c.w, d: c.d, h: c.h } : i, room);
+          }),
+        };
+      }
     } catch {}
   }
   return demo();

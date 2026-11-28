@@ -16,6 +16,9 @@ import {
   catalog,
   money,
   makeItem,
+  maxRoomSize,
+  minRoomSize,
+  minimumRoomSide,
   type Project,
   type Product,
   type Item,
@@ -47,7 +50,10 @@ export function Num({
         disabled={disabled}
         onBlur={(e) => {
           const n = e.target.valueAsNumber;
-          if (Number.isFinite(n) && n >= min && n <= max) onChange(n);
+          if (Number.isFinite(n) && n >= min && n <= max) {
+            onChange(n);
+            e.target.value = String(value);
+          }
           else e.target.value = String(value);
         }}
         onKeyDown={(e) => {
@@ -149,8 +155,8 @@ export default function Sidebar({
                 key={k}
                 label={["Длина, см", "Ширина, см", "Высота, см"][i]}
                 value={p[k]}
-                min={120}
-                max={2000}
+                min={k === "h" ? minRoomSize : minimumRoomSide(p, k)}
+                max={maxRoomSize}
                 onChange={(n) => patch({ [k]: n, source: "Ручной ввод" })}
               />
             ))}

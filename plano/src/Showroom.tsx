@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { catalog, money, type Kind, type Product } from "./model";
 import {ProductPhoto as Photo, Rotation} from "./ProductView";
+import Brand from "./Brand";
 import FitStage from "./FitStage";
 import "./showroom.css";
 
@@ -130,9 +131,7 @@ export default function Showroom({
     <div className="sf">
       <div className="sf-wrap">
         <div className="sf-head">
-          <button className="sf-brand" onClick={() => browse("home")}>
-            <span>ф</span>форма.
-          </button>
+          <Brand onClick={() => browse("home")} />
           <button className="sf-room" onClick={plan}>
             <House />
             Моя комната
@@ -142,19 +141,31 @@ export default function Showroom({
           <>
             {page === "home" && (
               <section className="sf-hero">
-                <div>
-                  <span className="sf-kicker">КРЕСЛО ИЗ ПОДБОРКИ</span>
-                  <h1>
-                    Кресло
-                    <br />
-                    «Терра»
-                  </h1>
-                  <button
-                    className="sf-light"
-                    onClick={() => detail(ordered[0])}
-                  >
-                    Рассмотреть <ArrowUpRight />
+                <div className="sf-hero-copy">
+                  <h1>Спланируйте свою комнату</h1>
+                  <p>
+                    Задайте размеры, расставьте мебель на плане и проверьте,
+                    хватит ли места для проходов.
+                  </p>
+                  <button className="sf-light" onClick={plan}>
+                    Открыть планировщик <ArrowUpRight />
                   </button>
+                </div>
+                <div className="sf-hero-preview" aria-hidden="true">
+                  <div className="sf-preview-scene">
+                    <span className="sf-preview-width">4,2 м</span>
+                    <span className="sf-preview-depth">3,4 м</span>
+                    <div className="sf-preview-room">
+                      <i className="sf-preview-window" />
+                      <i className="sf-preview-door" />
+                      <i className="sf-preview-rug" />
+                      <i className="sf-preview-sofa" />
+                      <i className="sf-preview-table" />
+                      <i className="sf-preview-chair" />
+                      <i className="sf-preview-cabinet" />
+                      <i className="sf-preview-plant" />
+                    </div>
+                  </div>
                 </div>
               </section>
             )}
