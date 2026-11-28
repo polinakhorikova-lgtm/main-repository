@@ -728,12 +728,19 @@ export default function Apartment({ doc, onChange, openRoom }: Props) {
                 })
               }
             >
-              <Plus /> Добавить по размерам
+              <Plus /> Добавить комнату
             </button>
           </div>
           {selected && (
             <div className="apt-card">
               <h2>Выбранное помещение</h2>
+              <button onClick={()=>{
+                if (!window.confirm(`Удалить комнату «${selected.name}»? Предметов в комнате: ${selected.project.items.length}.`)) return;
+                const rooms = doc.rooms.filter(room=>room.id!==selected.id);
+                onChange({...doc, rooms, active:rooms[0]?.id ?? ""});
+                setDrag(null);
+                setMessage(rooms.length ? "Комната удалена" : "План пуст. Добавьте комнату по размерам.");
+              }}>Удалить комнату</button>
               <label>
                 Помещение
                 <select

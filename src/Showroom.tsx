@@ -58,9 +58,9 @@ function read<T>(key: string, value: T): T {
 }
 export default function Showroom({
   plan,
-  add, roomWidth,
+  add, roomWidth, roomName,
 }: {
-  roomWidth:number; plan: () => void;
+  roomName:string; roomWidth:number; plan: () => void;
   add: (p: Product) => void;
 }) {
   const [page, setPage] = useState<"home" | "favorites" | "details" | "fit">(
@@ -135,7 +135,7 @@ export default function Showroom({
           </button>
           <button className="sf-room" onClick={plan}>
             <House />
-            Моя комната
+            Моя комната · {roomName}
           </button>
         </div>
         {page === "home" || page === "favorites" ? (
@@ -333,11 +333,11 @@ export default function Showroom({
                     className="sf-secondary"
                     onClick={() => {
                       add(p);
-                      plan();
+                      tell("Добавлено в проект · " + roomName);
                     }}
                   >
                     <Layers />
-                    Добавить на план
+                    Добавить в проект
                   </button>
                   <a
                     className="sf-out"
@@ -385,7 +385,7 @@ export default function Showroom({
         </div>
         {notice && (
           <div className="sf-toast" role="status">
-            {notice}
+            {notice} {notice.startsWith("Добавлено") && <button onClick={plan}>Открыть план</button>}
           </div>
         )}
       </div>
