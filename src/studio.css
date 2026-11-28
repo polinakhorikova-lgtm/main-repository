@@ -1,0 +1,173 @@
+.flat-shell {
+  max-width: 1440px;
+  padding: 0 clamp(14px, 3vw, 42px) 40px;
+  margin: auto;
+}
+.flat-top,
+.work-actions,
+.seller-finishes button,
+.finishes > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.flat-top {
+  height: 68px;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+}
+.work-actions {
+  margin: -8px 0 14px;
+  flex-wrap: wrap;
+}
+.work-actions button,
+.seller-finishes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 25px;
+  padding: 9px 14px;
+  border: 1px solid #d9dccc;
+  background: #fffef8;
+  font-size: 13px;
+}
+.layout-preview,
+.finishes,
+.seller-finishes {
+  padding: 13px 0;
+  font-size: 14px;
+}
+.layout-preview {
+  padding: 16px 20px;
+  background: #e8eddf;
+  border-radius: 15px;
+  margin-bottom: 12px;
+}
+.layout-preview p {
+  margin: 5px 0;
+}
+.finishes legend,
+.seller-finishes legend {
+  font-weight: 600;
+}
+.finishes > div {
+  margin: 7px 0;
+  flex-wrap: wrap;
+}
+.finishes button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid #fffdf6;
+  box-shadow: 0 0 0 1px #c9c9bd;
+  transition: transform 0.2s;
+}
+.finishes button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #515d38;
+  transform: scale(1.05);
+}
+.natural-swatch {
+  background: linear-gradient(45deg, #eeebe1 45%, #526147 46% 51%, #eeebe1 52%);
+}
+.finishes small {
+  color: #656c5c;
+  font-size: 12px;
+}
+.seller-finishes button {
+  margin: 4px 4px 0 0;
+}
+.seller-finishes button[aria-pressed="true"] {
+  background: #e7ead7;
+}
+.seller-finishes i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #0002;
+}
+.camera-start {
+  margin: 8px 0;
+}
+.productgrid {
+  max-height: 78dvh;
+  overflow-y: auto;
+}
+.sf-search:focus-within {
+  border-color: #79805f;
+}
+.sf-grid article {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 275px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: studio-out 0.17s ease-in both;
+  }
+  ::view-transition-new(root) {
+    animation: studio-in 0.28s cubic-bezier(0.2, 0.7, 0.25, 1) both;
+  }
+  .work-actions button,
+  .seller-finishes button {
+    transition:
+      background 0.2s,
+      transform 0.2s;
+  }
+  .work-actions button:hover,
+  .seller-finishes button:hover {
+    transform: translateY(-1px);
+  }
+  .layout-preview,
+  .flat-shell,
+  .finishes,
+  .sf-fitcontrols .cal-box {
+    animation: arrive 0.32s ease-out;
+  }
+  .sf-nav {
+    view-transition-name: studio-nav;
+  }
+  .sf-head {
+    view-transition-name: studio-head;
+  }
+}
+@keyframes studio-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes studio-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 600px) {
+  .productgrid {
+    max-height: none;
+  }
+  .work-actions {
+    margin: 8px 0 12px;
+  }
+  .work-actions button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .sf-chips {
+    mask-image: linear-gradient(to right, black 94%, transparent);
+  }
+  .sf-grid article {
+    contain-intrinsic-size: auto 240px;
+  }
+}
+
+.result-count {
+  color: #7c816a;
+  font-size: 0.55em;
+  font-weight: 500;
+  letter-spacing: 0;
+}

@@ -1,0 +1,359 @@
+/* Forma 2027 — dark architectural workspace with a precise drafting surface. */
+:root {
+  --void: #0b0c0d;
+  --carbon: #111315;
+  --carbon-2: #181b1d;
+  --glass: rgba(25, 28, 29, 0.82);
+  --acid: #c8ff39;
+  --acid-soft: rgba(200, 255, 57, 0.13);
+  --white: #f4f5ef;
+  --fog: #a5aaa4;
+  --hairline: rgba(255, 255, 255, 0.1);
+  --forest: #c8ff39;
+  --line: rgba(255, 255, 255, 0.12);
+  --muted: #929a93;
+  color: var(--white);
+  background: var(--void);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  color: var(--white);
+  background:
+    radial-gradient(circle at 8% 0%, rgba(200, 255, 57, 0.1), transparent 28rem),
+    radial-gradient(circle at 93% 80%, rgba(102, 122, 255, 0.08), transparent 34rem),
+    var(--void);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.18;
+  background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, black, transparent 80%);
+}
+
+header,
+.overview-nav {
+  height: 72px;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(11, 12, 13, 0.84);
+  backdrop-filter: blur(20px) saturate(130%);
+}
+
+header .sf-brand,
+.future-brand {
+  color: var(--white);
+  letter-spacing: -0.04em;
+}
+
+header .sf-brand span,
+.future-brand > span {
+  color: #0b0c0d;
+  background: var(--acid);
+  border-radius: 7px;
+  box-shadow: 0 0 30px rgba(200, 255, 57, 0.18);
+}
+
+header .navtitle,
+header .saved,
+header .mode select {
+  color: var(--fog);
+}
+
+header .navdivider { background: var(--hairline); }
+
+.to-shop,
+.outline,
+.primary,
+.zonebutton,
+.small button,
+.apt button {
+  border: 1px solid var(--hairline);
+  color: var(--white);
+  background: rgba(255,255,255,.055);
+  backdrop-filter: blur(12px);
+}
+
+.primary,
+.apt button.apt-primary {
+  color: #0a0c08;
+  background: var(--acid);
+  border-color: var(--acid);
+  box-shadow: 0 8px 28px rgba(200,255,57,.12);
+}
+
+.to-shop:hover,
+.outline:hover,
+.apt button:hover { border-color: rgba(200,255,57,.55); }
+
+main {
+  position: relative;
+  max-width: 1920px;
+}
+
+.breadcrumbs {
+  color: #747b75;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  font-size: 10px;
+}
+
+.breadcrumbs b { color: var(--acid); }
+
+.projectbar {
+  padding: clamp(20px, 3vw, 34px);
+  border: 1px solid var(--hairline);
+  border-radius: 28px;
+  background:
+    linear-gradient(110deg, rgba(200,255,57,.09), transparent 38%),
+    rgba(255,255,255,.035);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 80px rgba(0,0,0,.22);
+}
+
+.projectbar h1,
+.apt-head h1 {
+  color: var(--white);
+  font-family: "Arial Narrow", "Segoe UI", sans-serif;
+  font-size: clamp(42px, 5.5vw, 78px);
+  font-weight: 650;
+  line-height: .92;
+  letter-spacing: -.07em;
+}
+
+.projectbar .outline { margin: 12px 0 8px; }
+.metadata { color: #8b928c; }
+
+.workspace {
+  gap: 12px;
+}
+
+.panel,
+.dialogbox,
+.apt-card {
+  color: var(--white);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  background: var(--glass);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 20px 55px rgba(0,0,0,.2);
+  backdrop-filter: blur(22px) saturate(120%);
+}
+
+.side-tabs,
+.panelhead {
+  color: var(--white);
+  border-color: var(--hairline);
+  background: rgba(255,255,255,.025);
+}
+
+.side-tabs button,
+.segment button,
+.mobiletabs button { color: #878e88; }
+
+.side-tabs .active,
+.segment .active,
+.mobiletabs .active,
+.toolactive {
+  color: #0b0c0d !important;
+  background: var(--acid) !important;
+}
+
+.count,
+.estgroup h4 span {
+  color: var(--acid);
+  background: var(--acid-soft);
+}
+
+.search,
+.field input,
+.field textarea,
+.field select,
+.dialogbox textarea,
+.segment,
+.toolgroup,
+.exportmenu {
+  color: var(--white);
+  border-color: var(--hairline);
+  background: rgba(0,0,0,.2);
+}
+
+.field input:disabled { color: #7e847f; background: rgba(255,255,255,.025); }
+.field input::placeholder,
+.field textarea::placeholder { color: #636964; }
+.field select option,
+.mode option { color: #171917; background: #f4f5ef; }
+
+.product {
+  border-color: var(--hairline);
+  border-radius: 16px;
+  background: rgba(255,255,255,.035);
+}
+
+.productart,
+.largeart,
+.model-photo {
+  background: radial-gradient(circle at 45% 30%, #f0f2e8, #cbd0c6);
+}
+
+.productname,
+.price b,
+.lineitem strong,
+.lineitem b { color: var(--white); }
+.productinfo small,
+.lineitem small,
+.dims,
+.field,
+.dialogbox p { color: var(--muted); }
+
+.add {
+  color: #0b0c0d;
+  background: var(--acid);
+  border-radius: 50%;
+}
+
+.budget {
+  color: var(--white);
+  background: linear-gradient(145deg, rgba(200,255,57,.14), rgba(255,255,255,.025));
+}
+.bigmoney { color: var(--acid); }
+.progress { background: rgba(255,255,255,.1); }
+.progress i { background: var(--acid); }
+.balance, .lineitem, .estgroup h4 { border-color: var(--hairline); color: var(--fog); }
+
+.board {
+  background-color: #e8eadf;
+  background-image: radial-gradient(#9da69a 0.8px, transparent 0.8px);
+  border-inline: 1px solid var(--hairline);
+}
+.panelhead + .board { border-top: 0; }
+.planstatus { color: var(--acid); background: rgba(200,255,57,.08); border-color: rgba(200,255,57,.15); }
+.planlegend { color: #878e88; }
+
+.exportmenu { box-shadow: 0 22px 50px rgba(0,0,0,.45); }
+.exportmenu button { color: var(--white); }
+.exportmenu button:hover { background: var(--acid-soft); }
+
+.modal { background: rgba(3,4,4,.78); backdrop-filter: blur(8px); }
+.toast { color: #0b0c0d; background: var(--acid); border-radius: 999px; font-weight: 650; }
+footer { color: #555c56; }
+
+/* Apartment overview */
+.overview-shell { min-height: 100vh; }
+.overview-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(18px,4vw,58px);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.future-brand { display: flex; align-items: center; gap: 10px; }
+.future-brand > span { width: 32px; height: 32px; display: grid; place-items: center; font-weight: 900; }
+.future-brand strong { font-size: 17px; letter-spacing: .12em; }
+.future-brand small { color: #666d67; border-left: 1px solid var(--hairline); padding-left: 10px; letter-spacing: .08em; }
+.overview-status { color: #7f8780; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
+.overview-status i { display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--acid); box-shadow: 0 0 12px var(--acid); }
+
+.apt {
+  color: var(--white);
+  max-width: 1480px;
+  padding: clamp(34px,6vw,86px) clamp(16px,4vw,58px) 80px;
+}
+.apt-head { align-items: flex-end; padding-bottom: 34px; }
+.apt-head p { color: #7f8780; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+.apt-head > svg { color: var(--acid); width: 34px; height: 34px; }
+.apt-layout { grid-template-columns: minmax(0, 1.7fr) minmax(290px, 360px); gap: 16px; }
+.apt-tools { padding: 10px; border: 1px solid var(--hairline); background: var(--carbon-2); border-radius: 18px 18px 0 0; }
+.apt button { border-radius: 999px; }
+.apt button[aria-pressed="true"] { color: #0b0c0d; border-color: var(--acid); background: var(--acid); }
+.apt button:focus-visible,
+.apt input:focus-visible,
+.apt select:focus-visible { outline-color: var(--acid); }
+.apt-canvas { border-color: var(--hairline); border-radius: 0 0 18px 18px; background: #e8eadf; box-shadow: 0 28px 80px rgba(0,0,0,.28); }
+.apt-svg-text { fill: #181c18; stroke: #eff1e7; }
+.apt-card h2 { color: var(--white); }
+.apt-card label,
+.apt-note,
+.apt-filename { color: #8e958f; }
+.apt-card input:not([hidden]),
+.apt-card select { color: var(--white); border-color: var(--hairline); background: rgba(0,0,0,.22); }
+.apt-card select option { color: #171917; }
+.apt-feedback { color: var(--acid); border-color: rgba(200,255,57,.25); background: var(--acid-soft); }
+
+@media (hover:hover) {
+  .panel,
+  .apt-card,
+  .product { transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease; }
+  .product:hover { transform: translateY(-3px); border-color: rgba(200,255,57,.35); box-shadow: 0 18px 35px rgba(0,0,0,.25); }
+}
+
+@media (max-width: 820px) {
+  .overview-status, .future-brand small { display: none; }
+  .projectbar { border-radius: 20px; }
+  .apt-layout { grid-template-columns: 1fr; }
+  .apt-side { grid-template-columns: 1fr 1fr; }
+  .mobiletabs { color: var(--white); border-color: var(--hairline); background: rgba(255,255,255,.04); }
+}
+
+@media (max-width: 580px) {
+  .apt-side { grid-template-columns: 1fr; }
+  .projectbar h1, .apt-head h1 { font-size: 42px; }
+  .topactions { flex-wrap: wrap; justify-content: flex-end; }
+  .projectbar { align-items: flex-start; }
+}
+
+@media print {
+  body { color: black; background: white; }
+}
+
+/* Shared Forma palette from the product page. */
+:root {
+  --void: #ffffff;
+  --carbon: #f3f3f3;
+  --carbon-2: #ebeeeb;
+  --glass: rgba(255,255,255,.92);
+  --acid: #a1ffcb;
+  --acid-soft: rgba(161,255,203,.35);
+  --white: #232323;
+  --fog: #686868;
+  --hairline: rgba(35,35,35,.12);
+  --forest: #232323;
+  --line: rgba(35,35,35,.12);
+  --muted: #686868;
+  color: #232323;
+  background: #fff;
+}
+body {
+  color:#232323;
+  background:radial-gradient(circle at 8% 0%,rgba(161,255,203,.28),transparent 28rem),#fff;
+}
+body::before { opacity:.22; background-image:linear-gradient(rgba(35,35,35,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(35,35,35,.035) 1px,transparent 1px); }
+header,.overview-nav { color:#232323; background:rgba(255,255,255,.9); }
+header .sf-brand,.future-brand,.productname,.price b,.lineitem strong,.lineitem b,.apt,.apt-card h2 { color:#232323; }
+header .sf-brand span,.future-brand>span { color:#232323; background:#a1ffcb; }
+.to-shop,.outline,.zonebutton,.small button,.apt button { color:#232323; background:#fff; border-color:#d9d9d9; }
+.primary,.apt button.apt-primary { color:#232323; background:#a1ffcb; border-color:#8eeeb9; }
+.projectbar { background:linear-gradient(110deg,rgba(161,255,203,.42),transparent 44%),#f3f3f3; box-shadow:none; }
+.projectbar h1,.apt-head h1 { color:#232323; }
+.panel,.dialogbox,.apt-card { color:#232323; background:#fff; border-color:#dedede; box-shadow:0 16px 42px rgba(35,35,35,.07); backdrop-filter:none; }
+.side-tabs,.panelhead { color:#232323; background:#f6f6f6; border-color:#e0e0e0; }
+.side-tabs .active,.segment .active,.mobiletabs .active,.toolactive { color:#232323!important; background:#a1ffcb!important; }
+.search,.field input,.field textarea,.field select,.dialogbox textarea,.segment,.toolgroup,.exportmenu { color:#232323; background:#fafafa; border-color:#dedede; }
+.field input:disabled { color:#686868; background:#f0f0f0; }
+.product { background:#fff; border-color:#e0e0e0; }
+.budget { background:#e9fff3; }
+.bigmoney { color:#232323; }
+.budget-line i,.progress i { background:#68d894; }
+.planstatus { color:#2c6b45; background:#e9fff3; border-color:#c9efd9; }
+.exportmenu button { color:#232323; }
+.modal { background:rgba(35,35,35,.45); }
+.toast { color:#232323; background:#a1ffcb; }
+.overview-status,.apt-head p,.apt-card label,.apt-note,.apt-filename { color:#686868; }
+.apt-tools { background:#f3f3f3; border-color:#ddd; }
+.apt-card input:not([hidden]),.apt-card select { color:#232323; background:#fafafa; border-color:#ddd; }
+.apt-feedback { color:#2c6b45; background:#e9fff3; border-color:#bfe8d0; }
