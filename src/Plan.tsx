@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { size, type Item, type Project } from "./model";
 type Props = {
+  removeItem: (id:string)=>void;
   p: Project;
   selected: string;
   select: (id: string) => void;
@@ -110,7 +111,7 @@ function Drawing({ i }: { i: Item }) {
 }
 export default function Plan({
   p,
-  selected,
+  selected, removeItem,
   select,
   change,
   problems,
@@ -472,6 +473,7 @@ export default function Plan({
               : fault || "Свободные проходы · конфликтов нет"}
         </span>
       </div>
+      {chosen && <div className="selection-actions"><strong>{chosen.name}</strong><button onClick={()=>removeItem(chosen.id)}>Удалить</button></div>}
       <div className="planlegend">
         <span>
           <i className="dot sage" />К закупке
