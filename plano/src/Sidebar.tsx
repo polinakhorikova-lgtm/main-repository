@@ -11,6 +11,8 @@ import {
   ExternalLink,
   Mic,
   Upload,
+  ImagePlus,
+  X,
   Ruler,
   Lock,
   Link2,
@@ -82,6 +84,7 @@ export type ChatMessage = {
   time: string;
   products?: Product[];
   autoAdded?: boolean;
+  referencePhoto?: string;
 };
 
 export default function Sidebar({
@@ -106,6 +109,8 @@ export default function Sidebar({
   const [type, setType] = useState("");
   const [request, setRequest] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
+  const [referencePhoto, setReferencePhoto] = useState<string>();
+  const referenceFile = useRef<HTMLInputElement>(null);
   const [styleName, setStyleName] = useState<string | null>(null);
   const [suggest, setSuggest] = useState<Product[] | null>(null);
   const [detail, setDetail] = useState<Product | null>(null);
@@ -175,8 +180,15 @@ export default function Sidebar({
   }
 
   async function handleAiSubmit(rawInput?: string) {
+    if (aiInFlight.current) return;
     const text = (rawInput ?? aiPrompt).trim();
-    if (!text || aiInFlight.current) return;
+    const link = marketplaceLink(text);
+    const photo = rawInput === undefined ? referencePhoto : undefined;
+    if (photo && (!link || !("url" in link))) {
+      notify("Вставьте ссылку на товар Ozon или Hoff, чтобы отправить фото вместе с ней.");
+      return;
+    }
+    if (!text) return;
 
     const now = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
     const userMsg: ChatMessage = {
@@ -184,12 +196,13 @@ export default function Sidebar({
       sender: "user",
       text,
       time: now,
+      referencePhoto: photo,
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setAiPrompt("");
+    if (photo) setReferencePhoto(undefined);
 
-    const link = marketplaceLink(text);
     if (link) {
       const reply = (message: string, product?: Product, autoAdded = false) => {
         setMessages((previous) => [...previous, {
@@ -236,8 +249,10 @@ export default function Sidebar({
         return;
       }
 
-      add(product);
-      reply(product.priceMissing ? "Товар сохранён в каталоге и добавлен на план. Цену можно указать в инспекторе объекта." : "Товар Ozon сохранён в каталоге и добавлен на план.", product, true);
+      const added = add(product);
+      reply(added
+        ? product.priceMissing ? "Товар сохранён в каталоге и добавлен на план. Цену можно указать в инспекторе объекта." : "Товар Ozon сохранён в каталоге и добавлен на план."
+        : "Товар сохранён в каталоге. Его можно добавить на план другой комнаты.", product, added);
       return;
     }
 
@@ -695,6 +710,7 @@ export default function Sidebar({
             {messages.map((m) => (
               <div key={m.id} className={"ai-msg " + m.sender}>
                 <div className="whitespace-pre-line">{m.text}</div>
+                {m.referencePhoto && <img className="ai-reference-image" src={m.referencePhoto} alt="Референс мебели" />}
                 {m.products && m.products.length > 0 && (
                   <div className="ai-msg-products">
                     {m.products.map((prod, idx) => (
@@ -747,6 +763,12 @@ export default function Sidebar({
           <div className="ai-chat-input-bar">
             {askingAi && <p role="status">Готовлю ответ…</p>}
 
+            {referencePhoto && (
+              <div className="ai-reference-photo">
+                <img className="ai-reference-image" src={referencePhoto} alt="Выбранное фото мебели" />
+                <button className="ai-chat-mic" type="button" aria-label="Убрать фото" onClick={() => setReferencePhoto(undefined)}><X size={16} /></button>
+              </div>
+            )}
             <div className="ai-chat-input-row">
               <input
                 className="ai-chat-input"
@@ -760,6 +782,38 @@ export default function Sidebar({
                   }
                 }}
               />
+              <input
+                ref={referenceFile}
+                type="file"
+                hidden
+                accept="image/jpeg,image/png,image/webp"
+                aria-label="Фото мебели"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (!file) return;
+                  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+                    notify("Выберите фото JPEG, PNG или WebP до 5 МБ.");
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    if (typeof reader.result === "string") setReferencePhoto(reader.result);
+                  };
+                  reader.onerror = () => notify("Не удалось открыть фото.");
+                  reader.readAsDataURL(file);
+                }}
+              />
+              <button
+                type="button"
+                className="ai-chat-mic"
+                aria-label="Прикрепить фото мебели"
+                title="Прикрепить фото мебели"
+                disabled={askingAi}
+                onClick={() => referenceFile.current?.click()}
+              >
+                <ImagePlus size={16} aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 className={"ai-chat-mic " + (recording ? "recording" : "")}

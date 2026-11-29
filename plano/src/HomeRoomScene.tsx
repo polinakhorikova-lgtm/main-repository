@@ -238,7 +238,7 @@ export function HomeRoomFloor({ w, d, showWalls, ...camera }: Camera & { w: numb
   );
 }
 
-export function HomeFurniture({ item, ...camera }: Camera & { item: Pick<Item, "w" | "d" | "h" | "kind" | "demoShape" | "angle" | "imported"> }) {
+export function HomeFurniture({ item, ...camera }: Camera & { item: Pick<Item, "w" | "d" | "h" | "kind" | "demoShape" | "angle" | "imported" | "upholstery"> }) {
   const { w, d, h, kind, demoShape } = item;
   const wood = item.imported ? { ...oak, top: "#bd9b7c" } : oak;
   const view = projector({ ...camera, angle: camera.angle + item.angle });
@@ -284,11 +284,14 @@ export function HomeFurniture({ item, ...camera }: Camera & { item: Pick<Item, "
     drawing = <>{legs(Math.min(w, d) * .16, h * .72)}{block(0, 0, w, d, h * .7, h, plaster, 5)}</>;
   } else if (kind === "sofa" || kind === "chair") {
     const chair = kind === "chair";
-    const cloth = chair
+    const gray = item.upholstery === "gray";
+    const cloth = gray
+      ? { top: "#838585", side: "#646666", dark: "#505252", edge: "#464848" }
+      : chair
       ? { top: "#a99176", side: "#8a715a", dark: "#735b49", edge: "#6b5746" }
       : { top: "#747e68", side: "#58644f", dark: "#485341", edge: "#414d3e" };
-    const cushion = { ...cloth, top: chair ? "#b7a087" : "#89937b" };
-    const throwPillow = { ...cloth, top: "#d2c4a6", side: "#ab997b", dark: "#998467" };
+    const cushion = { ...cloth, top: gray ? "#a0a2a2" : chair ? "#b7a087" : "#89937b" };
+    const throwPillow = gray ? cushion : { ...cloth, top: "#d2c4a6", side: "#ab997b", dark: "#998467" };
     const count = chair ? 1 : w < 185 ? 2 : 3;
     const seatWidth = (w - 28) / count;
     const seat = h * .51;

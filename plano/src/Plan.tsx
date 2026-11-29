@@ -19,6 +19,7 @@ type Props = {
   p: Project;
   preview?: boolean;
   creating?: boolean;
+  showIn3d?: string;
   patch?: (u: Partial<Project>) => void;
   selected: string;
   select: (id: string) => void;
@@ -157,6 +158,7 @@ export default function Plan({
   p,
   preview = false,
   creating = false,
+  showIn3d,
   patch,
   selected,
   select,
@@ -183,6 +185,10 @@ export default function Plan({
     if (creating) createDialog.current?.showModal();
     else createDialog.current?.close();
   }, [creating]);
+
+  useEffect(() => {
+    if (showIn3d) setIso(true);
+  }, [showIn3d]);
 
   const planFileRef = useRef<HTMLInputElement>(null);
   const floorplanRef = useRef<SVGSVGElement>(null);

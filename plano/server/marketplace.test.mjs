@@ -7,6 +7,20 @@ const cabinet = "uyutnaya-logika-shkaf-raspashnoy-120h50h220-sm-3741699671";
 const hoff = "https://hoff.ru/catalog/spalnya/tumby_i_komody/tumby/tumba_prikrovatnaya_goritsiya_id11086082/?articul=80799956";
 const ozon = "https://ozon.ru/product/3741699671/";
 
+test("the Morgan listing imports as a gray sofa even when Ozon metadata is absent", () => {
+  const url = "https://www.ozon.ru/product/divan-krovat-raskladnoy-pryamoy-morgan-evroknizhka-dvuspalnyy-s-yashchikom-dlya-belya-seryy-rogozhka-5444892522/?at=tracking";
+  const escaped = url.replace("https:", "https\\:").replace("www.", "www\\.");
+  for (const input of [url, escaped, "https://ozon.ru/product/5444892522/"]) {
+    const link = marketplaceLink(input);
+    const product = makeMarketplaceProduct(link, input);
+    assert.equal(product.name, "Диван-кровать «Морган», серый");
+    assert.deepEqual([product.kind, product.upholstery, product.w, product.d, product.h], ["sofa", "gray", 215, 90, 95]);
+    assert.equal(product.priceMissing, true);
+  }
+  const other = url.replace("5444892522", "5444892523");
+  assert.equal(makeMarketplaceProduct(marketplaceLink(other), other), undefined);
+});
+
 test("the reported Ozon link creates a cabinet at the advertised dimensions without a guessed price", () => {
   const input = `https://www.ozon.ru/product/${cabinet}/?at=tracking`;
   const link = marketplaceLink(input);

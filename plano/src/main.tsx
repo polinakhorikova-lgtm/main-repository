@@ -165,6 +165,7 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
     ),
     [kept, setKept] = useState(false),
     [sel, select] = useState(""),
+    [showIn3d, setShowIn3d] = useState(""),
     [comment, setComment] = useState(false),
     [share, setShare] = useState(false),
     [exp, setExp] = useState(false),
@@ -254,7 +255,9 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
       return { ...previous, items: [...previous.items, { ...a, x, y, angle: rotate ? 90 : 0 }] };
     });
     select(a.id);
-    if (tab !== "Каталог") {
+    const showMorgan = product.upholstery === "gray";
+    if (showMorgan) setShowIn3d(a.id);
+    if (tab !== "Каталог" || showMorgan) {
       setTab("План");
       if (window.matchMedia("(max-width: 800px)").matches)
         requestAnimationFrame(() =>
@@ -660,6 +663,7 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
           <Plan
             creating={creating}
             p={p}
+            showIn3d={showIn3d}
             patch={patch}
             selected={sel}
             select={select}

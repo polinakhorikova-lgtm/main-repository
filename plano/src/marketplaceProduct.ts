@@ -17,6 +17,7 @@ const categories: [RegExp, Kind, string, Product["demoShape"]?][] = [
 ];
 
 function findStoreUrl(text: string): { store: Store; url: URL } | undefined {
+  text = text.replace(/\\([:/.])/g, "$1");
   for (const match of text.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
     try {
       const url = new URL(match[0].replace(/[),.;!?\]]+$/, ""));
@@ -71,15 +72,16 @@ function dimensions(text: string) {
 export function makeMarketplaceProduct(link: MarketplaceLink, text: string, card: Card = {}): Product | undefined {
   const details = text.replace(/https?:\/\/[^\s<>"']+/gi, "");
   const description = link.slug.replace(/(?:^|-)\d+$/, "");
+  const isMorgan = link.store === "Ozon" && /(?:^|-)5444892522$/.test(link.slug);
   const knownHoffCard: Card | undefined = link.store === "Hoff" && link.slug.endsWith("_id11086082") &&
     (!link.article || link.article === "80799956")
     ? { title: "Тумба прикроватная Гориция", dimensions: [55.4, 40.5, 45.9], material: "МДФ (фасад)" }
     : undefined;
-  const title = card.title || knownHoffCard?.title;
+  const title = isMorgan ? "Диван-кровать «Морган», серый" : card.title || knownHoffCard?.title;
   const category = [title, description, card.category, details]
     .map((value) => value ? categories.find(([pattern]) => pattern.test(value)) : undefined).find(Boolean);
   const fromOzon = link.store === "Ozon" && (dimensions(title ?? "") ?? dimensions(description) ?? dimensions(card.description ?? ""));
-  const size = card.dimensions ?? knownHoffCard?.dimensions ?? (fromOzon || dimensions(details));
+  const size = isMorgan ? [215, 90, 95] : card.dimensions ?? knownHoffCard?.dimensions ?? (fromOzon || dimensions(details));
   if (!size?.every((value) => Number.isFinite(value) && value >= 5 && value <= 2000) || size.length !== 3) return;
   if (!category && !title) return;
 
@@ -93,9 +95,10 @@ export function makeMarketplaceProduct(link: MarketplaceLink, text: string, card
   const fallbackName = kind === "cabinet" && /raspashn|распашн/i.test(description) ? "Шкаф распашной" : label;
   return {
     kind, demoShape: category ? category[3] : "generic", furnitureType: label,
+    upholstery: isMorgan ? "gray" : undefined,
     name: title?.trim() || `${fallbackName} ${w} × ${d} × ${h} см`, w, d, h,
     price: price ?? 0, priceMissing: price === undefined || undefined,
-    material: card.material || knownHoffCard?.material || "", shop: link.store, type: "Новая",
+    material: isMorgan ? "Рогожка" : card.material || knownHoffCard?.material || "", shop: link.store, type: "Новая",
     url: link.url, fixed: true, imported: true,
   };
 }

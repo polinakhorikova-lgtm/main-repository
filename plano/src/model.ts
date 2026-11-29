@@ -16,6 +16,7 @@ export type Product = {
   priceMissing?: boolean;
   imported?: boolean;
   furnitureType?: string;
+  upholstery?: "gray";
   demoShape?: "rug" | "tv" | "nightstand" | "plant" | "dresser" | "bed" | "bench" | "generic";
 };
 export type Item = Product & {
@@ -284,6 +285,7 @@ function normalize(p: Project): Project {
       price: item.priceMissing ? 0 : item.price, priceMissing: Boolean(item.priceMissing),
       material: text(item.material), shop: link.store, type: "Новая", url: link.url, fixed: true, imported: true,
       furnitureType: text(item.furnitureType) || undefined,
+      upholstery: item.upholstery === "gray" ? item.upholstery : undefined,
       demoShape: ["nightstand", "dresser", "bed", "bench", "generic"].includes(item.demoShape ?? "") ? item.demoShape : undefined,
     });
   }

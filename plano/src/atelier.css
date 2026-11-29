@@ -911,6 +911,7 @@ header .navdivider {
 }
 .ai-chat-input {
   flex: 1;
+  min-width: 0;
   padding: 8px 10px;
   border: 1px solid #cbd2c5;
   border-radius: 7px;
@@ -939,12 +940,27 @@ header .navdivider {
   display: grid;
   place-items: center;
   width: 34px;
+  flex-shrink: 0;
   height: 34px;
   background: #eef2ea;
   border: 1px solid #d0d7cb;
   border-radius: 7px;
   color: #374335;
   cursor: pointer;
+}
+.ai-reference-photo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ai-reference-image {
+  display: block;
+  width: min(120px, 100%);
+  max-height: 88px;
+  object-fit: contain;
+  object-position: left;
+  border-radius: 7px;
 }
 .ai-chat-mic.recording {
   background: #fbeae8;
