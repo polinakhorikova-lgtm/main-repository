@@ -91,6 +91,7 @@ export default function Sidebar({
   importProduct,
   notify,
   checks,
+  forcedTab,
 }: {
   p: Project;
   patch: (u: Partial<Project>) => void;
@@ -98,8 +99,12 @@ export default function Sidebar({
   importProduct: (i: Product) => void;
   notify: (s: string) => void;
   checks?: string;
+  forcedTab?: "ai" | "catalog" | "room";
 }) {
-  const [tab, setTab] = useState<"ai" | "catalog" | "room">("catalog");
+  const [tab, setTab] = useState<"ai" | "catalog" | "room">(forcedTab || "catalog");
+  useEffect(() => {
+    if (forcedTab) setTab(forcedTab);
+  }, [forcedTab]);
   const [filters, setFilters] = useState(false);
   const [query, setQuery] = useState("");
   const [mat, setMat] = useState("");

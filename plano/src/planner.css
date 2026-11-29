@@ -307,28 +307,231 @@
   }
 }
 
+/* ========================================================
+   Мобильная версия (Mobile App Layout & Touch Optimizations)
+   ======================================================== */
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+.mobile-selected-item-bar {
+  display: none;
+}
+
 @media (max-width: 800px) {
   .planner-header {
     gap: 9px;
+    padding: 8px 12px;
+  }
+
+  .planner-main {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Скрываем верхние вкладки на мобильных в пользу нижней панели */
+  .planner-tabs {
+    display: none !important;
+  }
+
+  /* Нижняя панель навигации в стиле iOS / Android приложений */
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    height: calc(56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--paper, #fff);
+    border-top: 1px solid var(--rule, #ddd);
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .mobile-bottom-nav button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    background: transparent;
+    border: none;
+    color: var(--muted, #888);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 6px 0;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: color 0.15s ease, transform 0.15s ease;
+  }
+
+  .mobile-bottom-nav button.active {
+    color: var(--on-active, #242d22);
+    font-weight: 600;
+  }
+
+  .mobile-bottom-nav button.active svg {
+    transform: scale(1.1);
+    stroke-width: 2.3;
+  }
+
+  /* Переключение экранов на мобильном */
+  .planner-workspace {
+    display: block !important;
+  }
+
+  .planner-workspace > .sidebar,
+  .planner-workspace > .plan,
+  .planner-workspace > .right {
+    display: none !important;
+  }
+
+  .planner-workspace[data-tab="План"] > .plan {
+    display: block !important;
+  }
+
+  .planner-workspace[data-tab="Каталог"] > .sidebar,
+  .planner-workspace[data-tab="Форма ИИ"] > .sidebar {
+    display: block !important;
+  }
+
+  .planner-workspace[data-tab="Смета"] > .right {
+    display: grid !important;
+  }
+
+  /* Горизонтальный скролл комнат */
+  .room-switcher {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+  }
+
+  .room-switcher::-webkit-scrollbar {
+    display: none;
+  }
+
+  .room-switcher button {
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 34px;
+  }
+
+  /* Плавающая карточка выбранного предмета над нижней панелью */
+  .mobile-selected-item-bar {
+    display: flex;
+    position: fixed;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    right: 12px;
+    z-index: 999;
+    background: var(--surface, #fff);
+    border: 1px solid var(--rule, #ccc);
+    border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+    padding: 10px 14px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    animation: slideUpMobile 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes slideUpMobile {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .mobile-selected-item-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mobile-selected-item-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-selected-item-dims {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .mobile-selected-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .m-item-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--rule);
+    background: var(--raised, #f6f6f6);
+    color: var(--ink);
+    touch-action: manipulation;
+  }
+
+  .m-item-btn.btn-rotate {
+    background: var(--active, #e2eedb);
+    color: var(--on-active, #242d22);
+    border-color: transparent;
+  }
+
+  .m-item-btn.btn-delete {
+    background: #fdf2f2;
+    color: #d9534f;
+    border-color: #fca5a5;
+  }
+
+  .m-item-btn.btn-close {
+    width: 36px;
+    padding: 0;
+    border-radius: 50%;
   }
 
   .planner-workspace .board {
-    height: clamp(340px, 55dvh, 620px);
+    height: clamp(340px, 58dvh, 580px);
+    touch-action: pan-x pan-y pinch-zoom;
   }
 }
 
 @media (max-width: 480px) {
-  .room-switcher button {
-    min-height: 34px;
+  .breadcrumbs {
+    display: none;
   }
 
-  .planner-tabs {
-    width: 100%;
+  .project-heading h1 {
+    font-size: 22px;
   }
 
-  .planner-tabs button {
-    flex: 1;
-    min-height: 40px;
-    padding-inline: 8px;
+  .metadata {
+    font-size: 11px;
+    gap: 4px;
   }
 }

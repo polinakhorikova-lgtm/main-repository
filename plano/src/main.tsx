@@ -24,7 +24,14 @@ import {
   Image,
   Moon,
   Sun,
+  Layers2,
+  Armchair,
+  Sparkles,
+  ReceiptText,
+  RotateCw,
+  Trash2,
 } from "lucide-react";
+import { rotateOnPlan } from "./geometry/rotateOnPlan";
 import qrcode from "qrcode-generator";
 import Sidebar from "./Sidebar";
 import ProjectSync, { type ProjectConnection } from './ProjectSync';
@@ -519,6 +526,20 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
     "Планировщик проверяет дверь комнаты.",
     ...(p.items.some((item) => item.kind === "cabinet" && !item.demoShape) ? ["Зона открывания створок шкафа неизвестна."] : []),
   ].join("\n").slice(0, 12000);
+
+  const chosen = p.items.find((item) => item.id === sel);
+  const rotateSelectedItem = () => {
+    if (!chosen) return;
+    const next = rotateOnPlan(chosen, p);
+    if (next) change(chosen.id, next);
+  };
+  const deleteSelectedItem = () => {
+    if (!chosen) return;
+    patch({ items: p.items.filter((item) => item.id !== chosen.id) });
+    select("");
+    notify("Предмет удалён с плана");
+  };
+
   return (
     <>
       <header className="planner-header">
@@ -679,7 +700,15 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
               notify("Заметка удалена");
             }}
           />
-          <Sidebar p={p} patch={patch} add={add} importProduct={importProduct} notify={notify} checks={checks} />
+          <Sidebar
+            p={p}
+            patch={patch}
+            add={add}
+            importProduct={importProduct}
+            notify={notify}
+            checks={checks}
+            forcedTab={tab === "Форма ИИ" ? "ai" : tab === "Каталог" ? "catalog" : undefined}
+          />
           <Estimate
             p={p}
             selected={sel}
@@ -726,6 +755,82 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
             }
           />
         </div>
+
+        {/* Плавающая карточка выбранного предмета для мобильных устройств */}
+        {sel && chosen && (tab === "План" || !tab) && (
+          <aside className="mobile-selected-item-bar" aria-label="Выбранный предмет">
+            <div className="mobile-selected-item-info">
+              <span className="mobile-selected-item-name">{chosen.name}</span>
+              <span className="mobile-selected-item-dims">
+                {chosen.w} × {chosen.d} × {chosen.h} см {chosen.price > 0 && `· ${money(chosen.price)}`}
+              </span>
+            </div>
+            <div className="mobile-selected-item-actions">
+              <button
+                type="button"
+                className="m-item-btn btn-rotate"
+                title="Повернуть предмет на 90°"
+                onClick={rotateSelectedItem}
+              >
+                <RotateCw size={15} />
+                <span>90°</span>
+              </button>
+              <button
+                type="button"
+                className="m-item-btn btn-delete"
+                title="Удалить предмет с плана"
+                onClick={deleteSelectedItem}
+              >
+                <Trash2 size={15} />
+                <span>Удалить</span>
+              </button>
+              <button
+                type="button"
+                className="m-item-btn btn-close"
+                title="Снять выделение"
+                onClick={() => select("")}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          </aside>
+        )}
+
+        {/* Нижняя мобильная панель навигации */}
+        <nav className="mobile-bottom-nav" aria-label="Мобильная навигация">
+          <button
+            type="button"
+            className={tab === "План" ? "active" : ""}
+            onClick={() => setTab("План")}
+          >
+            <Layers2 size={19} />
+            <span>План</span>
+          </button>
+          <button
+            type="button"
+            className={tab === "Каталог" ? "active" : ""}
+            onClick={() => setTab("Каталог")}
+          >
+            <Armchair size={19} />
+            <span>Каталог</span>
+          </button>
+          <button
+            type="button"
+            className={tab === "Форма ИИ" ? "active" : ""}
+            onClick={() => setTab("Форма ИИ")}
+          >
+            <Sparkles size={19} />
+            <span>Форма ИИ</span>
+          </button>
+          <button
+            type="button"
+            className={tab === "Смета" ? "active" : ""}
+            onClick={() => setTab("Смета")}
+          >
+            <ReceiptText size={19} />
+            <span>Смета</span>
+          </button>
+        </nav>
         <footer>
           <span>
             <LayoutDashboard />
