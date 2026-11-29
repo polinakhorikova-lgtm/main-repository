@@ -1,0 +1,141 @@
+.vault-entry,
+.vault-actions,
+.vault-head,
+.vault-dialog h3,
+.vault-dialog button,
+.vault-card button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vault-entry {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.vault-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #efeee6;
+  padding: 20px;
+  color: #292c25;
+}
+.vault-card,
+.vault-dialog {
+  color: #292c25;
+  background: #fffdf7;
+  border: 1px solid #d8d7cb;
+  border-radius: 20px;
+  box-shadow: 0 18px 70px #24291d25;
+}
+.vault-card {
+  display: grid;
+  gap: 15px;
+  width: min(100%, 420px);
+  padding: 30px;
+}
+.vault-dialog {
+  width: min(510px, calc(100vw - 24px));
+  max-height: 88dvh;
+  margin: auto;
+  padding: 0;
+  font-size: 14px;
+}
+.vault-dialog::backdrop {
+  background: #262a2390;
+}
+.vault-content {
+  padding: 22px;
+  display: grid;
+  gap: 18px;
+}
+.vault-head {
+  justify-content: space-between;
+}
+.vault-head h2,
+.vault-card h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.vault-dialog h3 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.vault-content section {
+  border-top: 1px solid #dbdbce;
+  padding-top: 16px;
+}
+.vault-dialog p,
+.vault-card p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 5px 0 10px;
+  color: #54594b;
+}
+.vault-dialog label,
+.vault-card label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  margin: 8px 0;
+}
+.vault-dialog input[type="password"],
+.vault-card input {
+  border: 1px solid #c6c9ba;
+  border-radius: 9px;
+  background: #fff;
+  width: 100%;
+  padding: 9px;
+  color: #292c25;
+}
+.vault-dialog .vault-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.4;
+  margin: 12px 0;
+}
+.vault-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: #43543d;
+}
+.vault-dialog button,
+.vault-card button {
+  border: 1px solid #cacbbf;
+  padding: 8px 12px;
+  background: #f5f5ee;
+  color: #32382f;
+  border-radius: 10px;
+  font: inherit;
+  min-height: 40px;
+}
+.vault-dialog button:disabled,
+.vault-card button:disabled {
+  opacity: 0.55;
+}
+.vault-dialog .vault-primary,
+.vault-card .vault-primary {
+  background: #3a4a36;
+  border-color: #3a4a36;
+  color: white;
+  justify-content: center;
+}
+.vault-actions {
+  flex-wrap: wrap;
+}
+.vault-confirm {
+  padding: 12px;
+  border-radius: 12px;
+  background: #efeee0;
+  margin-top: 12px;
+}
+.vault-dialog .vault-error,
+.vault-card [role="alert"] {
+  color: #8a3124;
+}

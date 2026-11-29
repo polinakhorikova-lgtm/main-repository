@@ -18,29 +18,77 @@ import {
   MessageSquare,
   ListTree,
   LayoutDashboard,
+  Info,
+  House,
+  FileSpreadsheet,
+  FileText,
+  Image,
 } from "lucide-react";
 import Sidebar from "./Sidebar";
+import ProjectSync, { type ProjectConnection } from './ProjectSync';
+import { DEFAULT_DETECTED_ROOMS } from "./planBlueprint";
 import Plan from "./Plan";
 import Estimate from "./Estimate";
 import {
   csv,
+  demo,
   issues,
   key,
-  load,
   makeItem,
   money,
+  readShared,
+  stored,
   type Project,
   type Product,
   type Item,
+  type Kind,
+  type DetectedRoom,
 } from "./model";
 import "./style.css";
 import Showroom from "./Showroom";
 import "./atelier.css";
+const sampleKey = "forma-sample-v1";
+const banner: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 7,
+  flexWrap: "wrap",
+  margin: "0 0 12px",
+  padding: "8px 10px",
+  border: "1px solid #e0d7bf",
+  borderRadius: 6,
+  background: "#fdf8ea",
+  color: "#6b5a2e",
+  fontSize: 12,
+};
+const copyBanner: React.CSSProperties = {
+  ...banner,
+  borderColor: "#cfd9e6",
+  background: "#f3f7fb",
+  color: "#34506b",
+};
 function App() {
   const [storefront, showStorefront] = useState(
     () => !location.hash.startsWith("#plan="),
   );
-  const [p, setP] = useState(load),
+  const [boot] = useState(() => {
+      const shared = readShared();
+      const saved = stored();
+      return {
+        shared: shared.project,
+        broken: shared.broken,
+        saved,
+        sample:
+          !shared.project &&
+          (!saved || Boolean(localStorage.getItem(sampleKey))),
+      };
+    }),
+    [p, setP] = useState<Project>(() => boot.shared ?? boot.saved ?? demo()),
+    [sample, setSample] = useState(boot.sample),
+    [copy, setCopy] = useState<"shared" | "broken" | null>(
+      boot.shared ? "shared" : boot.broken ? "broken" : null,
+    ),
+    [kept, setKept] = useState(false),
     [sel, select] = useState(""),
     [comment, setComment] = useState(false),
     [share, setShare] = useState(false),
@@ -48,17 +96,38 @@ function App() {
     [note, setNote] = useState<{ x: number; y: number } | null>(null),
     [msg, notify] = useState(""),
     [saved, setSaved] = useState(true),
+    [serverProject, setServerProject] = useState<ProjectConnection>(),
     [tab, setTab] = useState("План");
   useEffect(() => {
+    if (copy === "shared" && !kept) return;
     try {
+      if (serverProject) {
+        localStorage.setItem(serverProject.target.key, JSON.stringify({ revision: serverProject.revision, project: p }));
+        setSaved(true);
+        return;
+      }
       localStorage.setItem(key, JSON.stringify(p));
+      if (sample) localStorage.setItem(sampleKey, "1");
+      else localStorage.removeItem(sampleKey);
       setSaved(true);
-      if (location.hash.startsWith("#plan="))
-        history.replaceState(null, "", location.pathname + location.search);
     } catch {
       setSaved(false);
     }
-  }, [p]);
+  }, [p, sample, copy, kept, serverProject]);
+  useEffect(() => {
+    if (!location.hash.startsWith("#plan=")) return;
+    if (copy === "shared" && !kept) return;
+    history.replaceState(null, "", location.pathname + location.search);
+  }, [copy, kept]);
+  useEffect(() => {
+    if (copy !== "shared" || kept) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [copy, kept]);
   useEffect(() => {
     if (!msg) return;
     const timer = setTimeout(() => notify(""), 3200);
@@ -76,12 +145,21 @@ function App() {
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
-  const patch = (u: Partial<Project>) => setP((prev) => ({ ...prev, ...u })),
-    change = (id: string, u: Partial<Item>) =>
+  const patch = (u: Partial<Project>) => {
+      setSample(false);
+      setP((prev) => ({ ...prev, ...u }));
+    },
+    change = (id: string, u: Partial<Item>) => {
+      setSample(false);
       setP((prev) => ({
         ...prev,
-        items: prev.items.map((i) => (i.id === id ? { ...i, ...u, ...(!i.owned?{w:i.w,d:i.d,h:i.h}:{}) } : i)),
+        items: prev.items.map((i) =>
+          i.id === id
+            ? { ...i, ...u, ...(!i.owned ? { w: i.w, d: i.d, h: i.h } : {}) }
+            : i,
+        ),
       }));
+    };
   function add(product: Product) {
     const a = makeItem(
       product,
@@ -90,7 +168,75 @@ function App() {
     );
     patch({ items: [...p.items, a] });
     select(a.id);
+    setTab("План");
+    if (window.matchMedia("(max-width: 800px)").matches)
+      requestAnimationFrame(() =>
+        document.querySelector(".workspace")?.scrollIntoView({ block: "start" }),
+      );
     notify("Добавлено на план · " + a.name);
+  }
+  function saveCopy() {
+    setKept(true);
+    setCopy(null);
+    notify("Копия по ссылке сохранена в этом браузере");
+  }
+  function restoreMine() {
+    const saved = stored();
+    setP(saved ?? demo());
+    setSample(!saved || Boolean(localStorage.getItem(sampleKey)));
+    setCopy(null);
+    setKept(false);
+    select("");
+    notify("Открыт ваш сохранённый проект");
+  }
+  function switchRoom(target: DetectedRoom) {
+    setP((prev) => {
+      const currentId = prev.selectedRoomId || prev.rooms?.find((r) => r.name === (prev.name || "Гостиная"))?.id;
+      const updatedRooms = (prev.rooms || []).map((r) => {
+        if (r.id === currentId || r.name === (prev.name || "Гостиная")) {
+          return { ...r, items: prev.items, pins: prev.pins };
+        }
+        return r;
+      });
+      const targetRoom = updatedRooms.find((r) => r.id === target.id) || target;
+      return {
+        ...prev,
+        name: targetRoom.name,
+        w: targetRoom.w,
+        d: targetRoom.d,
+        h: targetRoom.h || prev.h,
+        selectedRoomId: targetRoom.id,
+        rooms: updatedRooms,
+        items: targetRoom.items || [],
+        pins: targetRoom.pins || [],
+      };
+    });
+    notify(`Переключено на: ${target.name} (${target.w} × ${target.d} см)`);
+  }
+  function deleteRoom(id: string) {
+    if (!p.rooms || p.rooms.length <= 1) return;
+    const remaining = p.rooms.filter((r) => r.id !== id);
+    const deleted = p.rooms.find((r) => r.id === id);
+    if (p.selectedRoomId === id || p.name === deleted?.name) {
+      const nextRoom = remaining[0];
+      setP((prev) => ({
+        ...prev,
+        name: nextRoom.name,
+        w: nextRoom.w,
+        d: nextRoom.d,
+        h: nextRoom.h || prev.h,
+        selectedRoomId: nextRoom.id,
+        rooms: remaining,
+        items: nextRoom.items || [],
+        pins: nextRoom.pins || [],
+      }));
+    } else {
+      setP((prev) => ({
+        ...prev,
+        rooms: remaining,
+      }));
+    }
+    notify(`Комната «${deleted?.name || ""}» удалена`);
   }
   function exportFile(print = false) {
     setExp(false);
@@ -113,7 +259,115 @@ function App() {
       }
     }
     if (print) window.print();
-    else csv(p);
+    else {
+      csv(p, sample);
+      if (sample)
+        notify("Смета примера — замените данные на свои перед закупкой");
+    }
+  }
+
+  function exportExcel() {
+    setExp(false);
+    const total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0);
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Header">
+   <Font ss:Bold="1" ss:Color="#FFFFFF"/>
+   <Interior ss:Color="#2B3629" ss:Pattern="Solid"/>
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+  </Style>
+  <Style ss:ID="Title">
+   <Font ss:Bold="1" ss:Size="14" ss:Color="#1A2018"/>
+  </Style>
+  <Style ss:ID="Total">
+   <Font ss:Bold="1" ss:Color="#1A2018"/>
+   <Interior ss:Color="#EAF0E8" ss:Pattern="Solid"/>
+  </Style>
+  <Style ss:ID="Number">
+   <NumberFormat ss:Format="#,##0\ &quot;₽&quot;"/>
+  </Style>
+ </Styles>
+ <Worksheet ss:Name="Смета мебели">
+  <Table>
+   <Column ss:Width="40"/>
+   <Column ss:Width="190"/>
+   <Column ss:Width="90"/>
+   <Column ss:Width="110"/>
+   <Column ss:Width="90"/>
+   <Column ss:Width="110"/>
+   <Column ss:Width="110"/>
+   <Row>
+    <Cell ss:MergeAcross="6" ss:StyleID="Title"><Data ss:Type="String">Смета комплектации — ${p.name || "Комната"} (${p.w} × ${p.d} см)</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:MergeAcross="6"><Data ss:Type="String">Бюджет: ${p.budget.toLocaleString("ru-RU")} ₽ | Итого к закупке: ${total.toLocaleString("ru-RU")} ₽</Data></Cell>
+   </Row>
+   <Row ss:Index="4" ss:StyleID="Header">
+    <Cell><Data ss:Type="String">№</Data></Cell>
+    <Cell><Data ss:Type="String">Наименование</Data></Cell>
+    <Cell><Data ss:Type="String">Категория</Data></Cell>
+    <Cell><Data ss:Type="String">Габариты (Ш×Г×В), см</Data></Cell>
+    <Cell><Data ss:Type="String">Материал</Data></Cell>
+    <Cell><Data ss:Type="String">Магазин / Источник</Data></Cell>
+    <Cell><Data ss:Type="String">Фиксированная цена</Data></Cell>
+   </Row>
+   ${p.items.map((it, idx) => `
+   <Row>
+    <Cell><Data ss:Type="Number">${idx + 1}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.kind}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.w} × ${it.d} × ${it.h}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.material || "—"}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.owned ? "Имеющаяся мебель" : it.shop || "Ozon / Hoff"}</Data></Cell>
+    <Cell ss:StyleID="Number"><Data ss:Type="Number">${it.owned ? 0 : it.price}</Data></Cell>
+   </Row>`).join("")}
+   <Row ss:StyleID="Total">
+    <Cell ss:MergeAcross="5"><Data ss:Type="String">ИТОГО К ОПЛАТЕ</Data></Cell>
+    <Cell ss:StyleID="Number"><Data ss:Type="Number">${total}</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+</Workbook>`;
+
+    const blob = new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `smeta-${(p.name || "komnata").toLowerCase()}.xls`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    notify("Смета экспортирована в Excel (.xls / .xlsx)");
+  }
+
+  function exportPlanPng() {
+    setExp(false);
+    const svg = document.querySelector(".floorplan") as SVGSVGElement | null;
+    if (!svg) {
+      notify("План комнаты не найден");
+      return;
+    }
+    const svgData = new XMLSerializer().serializeToString(svg);
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const img = new window.Image();
+    canvas.width = 1600;
+    canvas.height = 1200;
+    img.onload = () => {
+      if (!ctx) return;
+      ctx.fillStyle = "#faf9f5";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const a = document.createElement("a");
+      a.download = `plan-${(p.name || "komnata").toLowerCase()}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      notify("План комнаты сохранён как изображение PNG");
+    };
+    img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svgData)));
   }
   const area = ((p.w * p.d) / 10000).toLocaleString("ru-RU", {
       maximumFractionDigits: 2,
@@ -123,6 +377,14 @@ function App() {
       "#plan=" +
       encodeURIComponent(JSON.stringify(p)),
     total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0);
+  const problems = issues(p);
+  const checks = [
+    "Комната: " + p.w + " × " + p.d + " см.",
+    "Смета: " + money(total) + ". Бюджет: " + money(p.budget) + ".",
+    total > p.budget ? "Превышение бюджета: " + money(total - p.budget) + "." : "Бюджет соблюдён.",
+    ...p.items.map((item) => item.name + ": " + (problems[item.id] || "проверки планировщика не выявили препятствий.")),
+    "Планировщик проверяет дверь комнаты. Зона открывания створок шкафа неизвестна.",
+  ].join("\n").slice(0, 12000);
     if (storefront)
       return (
         <Showroom
@@ -133,14 +395,33 @@ function App() {
             setTab("План");
             window.scrollTo(0, 0);
           }}
+          uploadPlan={(file?: File) => {
+            showStorefront(false);
+            setTab("План");
+            window.scrollTo(0, 0);
+            if (file) {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const dataUrl = reader.result as string;
+                patch({
+                  planImage: dataUrl,
+                  planImageOpacity: 0.65,
+                  source: "План застройщика",
+                  rooms: p.rooms && p.rooms.length > 0 ? p.rooms : DEFAULT_DETECTED_ROOMS,
+                });
+                notify("✓ Чертёж застройщика загружен · 6 зон квартиры");
+              };
+              reader.readAsDataURL(file);
+            }
+          }}
         />
       );
   return (
     <>
       <header>
-        <button className="sf-brand" onClick={()=>showStorefront(true)} aria-label="Перейти в витрину"><span>ф</span>форма.</button>
-        <button className="to-shop" onClick={() => showStorefront(true)}>
-          В витрину
+        <button className="sf-brand" onClick={()=>showStorefront(true)} aria-label="Перейти на главную"><span>ф</span>форма.</button>
+        <button className="to-shop" onClick={() => showStorefront(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <House size={14} /> На главную
         </button>
 
         <i className="navdivider" />
@@ -148,30 +429,38 @@ function App() {
         <div className="navright">
           <span className="saved">
             <HardDrive />
-            {saved ? "Сохранено локально" : "Сохранение недоступно"}
+            {copy === "shared" && !kept
+              ? "Копия по ссылке · не сохранена"
+              : saved
+                ? "Сохранено локально"
+                : "Сохранение недоступно"}
           </span>
-          <i className="navdivider" />
-          <label className="mode">
-            <select
-              aria-label="Режим работы"
-              value={p.tender ? "tender" : "private"}
-              onChange={(e) => patch({ tender: e.target.value === "tender" })}
-            >
-              <option value="private">Частный заказчик</option>
-              <option value="tender">Служебная закупка / Тендер</option>
-            </select>
-            <ChevronDown />
-          </label>
         </div>
       </header>
       <main>
         <div className="breadcrumbs">
-          <FolderClosed /> Проекты <ChevronRight /> <span>Квартира</span>{" "}
-          <ChevronRight /> <b>Гостиная</b>
+          <button
+            type="button"
+            className="breadcrumb-link"
+            onClick={() => showStorefront(true)}
+            title="Перейти на главную витрину"
+          >
+            <House size={14} /> Главная
+          </button>
+          <ChevronRight />
+          <button
+            type="button"
+            className="breadcrumb-link"
+            title="Помещения квартиры"
+          >
+            <FolderClosed size={14} /> Квартира
+          </button>
+          <ChevronRight />
+          <span className="breadcrumb-current">{p.name || "Гостиная"}</span>
         </div>
         <div className="projectbar">
           <div>
-            <h1>Гостиная</h1>
+            <h1>{p.name || "Гостиная"}</h1>
             <div className="metadata">
               <span>
                 <SquareDashed />
@@ -188,6 +477,63 @@ function App() {
                 {p.items.length} предм.
               </span>
             </div>
+            {p.rooms && p.rooms.length > 0 && (
+              <div
+                className="room-switcher"
+                style={{
+                  display: "flex",
+                  gap: 8,
+                  marginTop: 10,
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                }}
+              >
+                <span style={{ fontSize: 12, color: "#6e7568", fontWeight: 500 }}>
+                  Комнаты квартиры:
+                </span>
+                {p.rooms.map((rm) => {
+                  const isActive = p.selectedRoomId
+                    ? p.selectedRoomId === rm.id
+                    : p.name === rm.name;
+                  return (
+                    <button
+                      key={rm.id}
+                      type="button"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        borderRadius: 16,
+                        padding: "4px 11px",
+                        fontSize: 12,
+                        cursor: "pointer",
+                        background: isActive ? "#38422f" : "#ffffff",
+                        color: isActive ? "#ffffff" : "#2d3428",
+                        border: "1px solid " + (isActive ? "#38422f" : "#ccd2c7"),
+                        boxShadow: isActive ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
+                        transition: "all 120ms ease",
+                      }}
+                      onClick={() => switchRoom(rm)}
+                    >
+                      <b>{rm.name}</b>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          opacity: 0.85,
+                          background: isActive
+                            ? "rgba(255,255,255,0.2)"
+                            : "#f0f2ed",
+                          padding: "1px 5px",
+                          borderRadius: 8,
+                        }}
+                      >
+                        {rm.area || `${rm.w}×${rm.d}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className="topactions">
             <button className="outline" onClick={() => setShare(true)}>
@@ -205,20 +551,72 @@ function App() {
                 <ChevronDown />
               </button>
               {exp && (
-                <div className="exportmenu">
-                  <button onClick={() => exportFile()}>
-                    <Download />
-                    Скачать смету CSV
+                <div className="exportmenu" style={{ minWidth: 235 }}>
+                  <button onClick={() => exportExcel()}>
+                    <FileSpreadsheet size={15} />
+                    Смета в Excel (.xlsx / .xls)
                   </button>
                   <button onClick={() => exportFile(true)}>
-                    <Printer />
-                    Печать / PDF
+                    <FileText size={15} />
+                    Печать и экспорт в PDF
+                  </button>
+                  <button onClick={() => exportPlanPng()}>
+                    <Image size={15} />
+                    Изображение плана (PNG)
+                  </button>
+                  <button onClick={() => exportFile(false)}>
+                    <Download size={15} />
+                    Таблица CSV
                   </button>
                 </div>
               )}
             </div>
           </div>
         </div>
+        {copy === "shared" && (
+          <p role="note" style={copyBanner}>
+            <Link2 size={14} />
+            <span>
+              Открыта копия по ссылке. Если сохранить её в этом браузере,
+              она займёт место вашего текущего проекта.
+            </span>
+            <span className="actions small" style={{ margin: 0 }}>
+              <button
+                className="primary"
+                title="Заменить сохранённый проект этой копией"
+                onClick={saveCopy}
+              >
+                Заменить мой проект копией
+              </button>
+              <button className="outline" onClick={restoreMine}>
+                Вернуться к моему проекту
+              </button>
+            </span>
+          </p>
+        )}
+        {copy === "broken" && (
+          <p role="alert" style={banner}>
+            <Info size={14} />
+            <span>
+              Ссылка на проект повреждена. Открыт ваш сохранённый проект, данные
+              не изменены.
+            </span>
+            <span className="actions small" style={{ margin: 0 }}>
+              <button className="outline" onClick={() => setCopy(null)}>
+                Понятно
+              </button>
+            </span>
+          </p>
+        )}
+        {sample && (
+          <p role="note" style={banner}>
+            <Info size={14} />
+            <span>
+              Демонстрационный пример — это не ваш проект. Измените размеры
+              комнаты или добавьте свою мебель, чтобы начать.
+            </span>
+          </p>
+        )}
         <nav className="mobiletabs">
           {["Каталог", "План", "Смета"].map((t) => (
             <button
@@ -231,16 +629,27 @@ function App() {
           ))}
         </nav>
         <div className="workspace" data-tab={tab}>
-          <Sidebar p={p} patch={patch} add={add} notify={notify} />
+          <Sidebar p={p} patch={patch} add={add} notify={notify} checks={checks} />
           <Plan
             p={p}
+            patch={patch}
             selected={sel}
             select={select}
             change={change}
-            problems={issues(p)}
+            problems={problems}
             comment={comment}
             setComment={setComment}
             addPin={(x, y) => setNote({ x, y })}
+            notify={notify}
+            deleteItem={(id) => {
+              patch({ items: p.items.filter((item) => item.id !== id) });
+              select("");
+              notify("Предмет удалён с плана");
+            }}
+            deletePin={(id) => {
+              patch({ pins: p.pins.filter((pin) => pin.id !== id) });
+              notify("Заметка удалена");
+            }}
           />
           <Estimate
             p={p}
@@ -364,7 +773,13 @@ function App() {
         </div>
       )}
       <article className="print">
-        <h1>Гостиная · смета</h1>
+        <h1>{p.name || "Гостиная"} · смета</h1>
+        {sample && (
+          <p>
+            <strong>Демонстрационный пример</strong> · данные не являются
+            проектом пользователя
+          </p>
+        )}
         <p>
           {p.w} × {p.d} × {p.h} см · {area} м²
         </p>

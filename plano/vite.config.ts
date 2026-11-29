@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vite";
+﻿import { defineConfig, type Plugin } from "vite";
 
 // Bundle the prototype into one HTML file so it also opens from disk.
 function standaloneHtml(): Plugin {
@@ -33,4 +33,4 @@ function standaloneHtml(): Plugin {
   };
 }
 
-export default defineConfig({ plugins: [standaloneHtml()] });
+export default defineConfig({ plugins: [standaloneHtml()], server: { proxy: { "/api/ai": "http://127.0.0.1:4174" } } });

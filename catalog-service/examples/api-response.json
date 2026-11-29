@@ -1,0 +1,22 @@
+{
+  "shop": "ПРИМЕР · Магазин",
+  "items": [
+    {
+      "name": "Стол «Образец»",
+      "category": "Столы",
+      "manufacturer": "ПРИМЕР-Фабрика",
+      "article": "EX-002",
+      "price_rub": 12900,
+      "material": "ЛДСП",
+      "width_cm": 120,
+      "depth_cm": 60,
+      "height_cm": 75,
+      "image_url": "https://example.com/example.jpg",
+      "url": "https://example.com/example/stol",
+      "availability": "in_stock",
+      "condition": "new",
+      "delivery_cost_rub": 0,
+      "delivery_days": 5
+    }
+  ]
+}

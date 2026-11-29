@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Пример фида YML. Данные вымышленные, ссылки ведут на example.com. -->
+<yml_catalog date="2026-11-29">
+  <shop>
+    <name>ПРИМЕР · Магазин</name>
+    <company>ПРИМЕР · Компания</company>
+    <url>https://example.com</url>
+    <currencies>
+      <currency id="RUB" rate="1"/>
+    </currencies>
+    <categories>
+      <category id="1">Шкафы</category>
+      <category id="2">Столы</category>
+    </categories>
+    <offers>
+      <offer id="EX-001" available="true">
+        <name>Шкаф «Образец»</name>
+        <price>25900</price>
+        <currencyId>RUB</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://example.com/example.jpg</picture>
+        <url>https://example.com/example/shkaf</url>
+        <vendor>ПРИМЕР-Фабрика</vendor>
+        <vendorCode>EX-001</vendorCode>
+        <param name="Ширина">100</param>
+        <param name="Глубина">50</param>
+        <param name="Высота">200</param>
+        <param name="Материал">ЛДСП</param>
+      </offer>
+      <offer id="EX-002" available="false">
+        <name>Стол «Образец»</name>
+        <price>12900</price>
+        <currencyId>RUB</currencyId>
+        <categoryId>2</categoryId>
+        <url>https://example.com/example/stol</url>
+        <vendor>ПРИМЕР-Фабрика</vendor>
+        <vendorCode>EX-002</vendorCode>
+        <param name="Габариты">120x60x75</param>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

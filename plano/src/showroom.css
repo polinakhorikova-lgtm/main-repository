@@ -39,28 +39,6 @@
   border-bottom: 1px solid var(--rule);
   margin-bottom: 20px;
 }
-.sf-brand {
-  font-size: 34px;
-  letter-spacing: -2.5px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-weight: 730;
-}
-.sf-brand span {
-  display: grid;
-  place-items: center;
-  width: 33px;
-  height: 34px;
-  border-radius: 11px 4px;
-  background: #707749;
-  color: white;
-  font-family: Georgia, serif;
-  font-style: italic;
-  font-size: 29px;
-  line-height: 1;
-}
 .sf-room,
 .sf-light,
 .sf-back,
@@ -78,28 +56,166 @@
   padding: 10px 15px;
 }
 .sf-hero {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  min-height: 350px;
   border-radius: 22px;
   overflow: hidden;
-  min-height: 325px;
-  display: flex;
-  align-items: center;
-  padding: 35px clamp(24px, 5vw, 76px);
-  background:
-    linear-gradient(90deg, #26241888, transparent 73%),
-    url("./hero.jpg?inline") center 58% / cover;
-  color: white;
+  border: 1px solid #e3e1d5;
+  background: #f3f0e6;
 }
-.sf-kicker {
-  font-size: 11px;
-  letter-spacing: 2px;
-  font-weight: 650;
+.sf-hero-copy {
+  align-self: center;
+  min-width: 0;
+  padding: clamp(28px, 4.4vw, 60px);
 }
 .sf-hero h1 {
-  font-size: clamp(48px, 6vw, 82px);
-  letter-spacing: -4px;
-  line-height: 0.96;
-  margin: 13px 0 24px;
-  font-weight: 520;
+  max-width: 12ch;
+  font: 400 clamp(40px, 5vw, 65px)/0.99 Georgia, "Times New Roman", serif;
+  letter-spacing: -0.06em;
+}
+.sf-hero-copy p {
+  max-width: 32ch;
+  margin: 17px 0 23px;
+  font-size: clamp(14px, 1.6vw, 17px);
+  line-height: 1.5;
+  color: #505648;
+}
+.sf-hero-preview {
+  display: grid;
+  place-items: center;
+  padding: 38px 34px 28px 18px;
+  background:
+    linear-gradient(#e1e7d014 1px, transparent 1px),
+    linear-gradient(90deg, #e1e7d014 1px, transparent 1px),
+    radial-gradient(ellipse at 40% 30%, #4d5d47, #303e31);
+  background-size: 22px 22px, 22px 22px, auto;
+}
+.sf-preview-scene {
+  --wall: #3b4536;
+  --dimension: #e7ead4;
+  position: relative;
+  width: min(100%, 324px);
+  aspect-ratio: 42 / 34;
+  color: var(--dimension);
+  font: 11px/1 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.sf-preview-width,
+.sf-preview-depth {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  opacity: 0.9;
+}
+.sf-preview-width {
+  inset: -20px 0 auto;
+  border-inline: 1px solid;
+  background: linear-gradient(currentColor, currentColor) left center / 37% 1px no-repeat,
+    linear-gradient(currentColor, currentColor) right center / 37% 1px no-repeat;
+}
+.sf-preview-depth {
+  inset: 0 -20px 0 auto;
+  width: 11px;
+  border-block: 1px solid;
+  writing-mode: vertical-rl;
+  background: linear-gradient(currentColor, currentColor) center top / 1px 36% no-repeat,
+    linear-gradient(currentColor, currentColor) center bottom / 1px 36% no-repeat;
+}
+.sf-preview-room {
+  position: absolute;
+  inset: 0;
+  border: 5px solid var(--wall);
+  outline: 1px solid #bfc6a9;
+  background:
+    repeating-linear-gradient(0deg, #b1a17b31 0 1px, transparent 1px 13px),
+    #eadfc6;
+  box-shadow: 0 12px 25px #14201865;
+}
+.sf-preview-room i {
+  position: absolute;
+  display: block;
+}
+.sf-preview-window {
+  inset: -5px auto auto 24%;
+  width: 50%;
+  height: 5px;
+  border-inline: 1px solid #6c7963;
+  background: linear-gradient(#edf1e1 40%, #778669 40% 60%, #dae3ca 60%);
+}
+.sf-preview-door {
+  right: 9%;
+  bottom: -5px;
+  width: 18%;
+  aspect-ratio: 1;
+  border: 1px solid #606e55;
+  border-bottom: 5px solid #eadfc6;
+  border-radius: 0 100% 0 0;
+}
+.sf-preview-rug {
+  inset: 26% 28% 16% 11%;
+  border-radius: 8px;
+  background: repeating-linear-gradient(90deg, #ded6bd 0 2px, #e5ddc9 2px 5px);
+}
+.sf-preview-sofa,
+.sf-preview-chair {
+  background: #778468;
+  border: 1px solid #616e56;
+  border-radius: 7px;
+  box-shadow: inset 0 5px #99a388, 1px 3px 4px #4e493b30;
+}
+.sf-preview-sofa {
+  inset: 11% auto auto 10%;
+  width: 55%;
+  height: 23%;
+}
+.sf-preview-sofa::after,
+.sf-preview-chair::after {
+  content: "";
+  position: absolute;
+  inset: 27% 9% 10%;
+  border: 1px solid #606d55;
+  border-radius: 4px;
+}
+.sf-preview-sofa::after {
+  background: linear-gradient(90deg, transparent 49%, #606d55 49% 51%, transparent 51%);
+}
+.sf-preview-chair {
+  left: 12%;
+  bottom: 20%;
+  width: 18%;
+  aspect-ratio: 1.12;
+  transform: rotate(-16deg);
+}
+.sf-preview-table {
+  top: 45%;
+  left: 34%;
+  width: 23%;
+  aspect-ratio: 1.5;
+  border: 1px solid #897052;
+  border-radius: 46%;
+  background: #b99b73;
+  box-shadow: 2px 4px 4px #4e493b36;
+}
+.sf-preview-cabinet {
+  right: 7%;
+  top: 23%;
+  width: 12%;
+  height: 36%;
+  border: 1px solid #917658;
+  border-radius: 3px;
+  background: linear-gradient(#bba184 49%, #917658 49% 51%, #bba184 51%);
+}
+.sf-preview-plant {
+  top: 9%;
+  right: 8%;
+  width: 10%;
+  aspect-ratio: 1;
+  border: 2px solid #e0ca9f;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 40%, #9ca178 22%, transparent 27%),
+    radial-gradient(circle at 64% 62%, #b0b487 20%, #636e4b 25% 64%, #7e8a65 68%);
+  box-shadow: 1px 2px 3px #4e493b45;
 }
 .sf-light,
 .sf-action,
@@ -111,8 +227,9 @@
   font-weight: 600;
 }
 .sf-light {
-  color: var(--ink);
-  background: #faf9f3;
+  width: fit-content;
+  color: #fffdf7;
+  background: #3c4937;
 }
 .sf-title {
   margin: 28px 0 15px;
@@ -454,34 +571,29 @@
     height: 62px;
     margin-bottom: 14px;
   }
-  .sf-brand {
-    font-size: 29px;
-  }
-  .sf-brand span {
-    width: 29px;
-    height: 30px;
-    font-size: 26px;
-  }
   .sf-room {
     font-size: 12px;
     padding: 8px 11px;
   }
   .sf-hero {
-    min-height: 225px;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
     border-radius: 17px;
-    padding: 22px;
-    background-position:
-      center,
-      57% 65%;
   }
-  .sf-kicker {
-    font-size: 9px;
-    letter-spacing: 1.4px;
+  .sf-hero-copy {
+    padding: 24px 22px;
   }
   .sf-hero h1 {
-    font-size: 47px;
-    letter-spacing: -2.5px;
-    margin: 10px 0 17px;
+    font-size: clamp(35px, 8.5vw, 47px);
+  }
+  .sf-hero-copy p {
+    margin: 12px 0 17px;
+  }
+  .sf-hero-preview {
+    padding: 30px 36px 19px 24px;
+  }
+  .sf-preview-scene {
+    max-width: 235px;
   }
   .sf-light {
     font-size: 12px;

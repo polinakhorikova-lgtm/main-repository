@@ -10,8 +10,11 @@ export type Product = {
   shop: string;
   type: string;
   url: string;
+  fixed?: boolean;
 };
 export type Item = Product & {
+  demoShape?: "rug" | "tv" | "nightstand" | "plant";
+  fixed?: boolean;
   id: string;
   x: number;
   y: number;
@@ -24,7 +27,19 @@ export type Item = Product & {
   reason: string;
 };
 export type Pin = { id: string; x: number; y: number; text: string };
+export type DetectedRoom = {
+  id: string;
+  name: string;
+  w: number;
+  d: number;
+  h?: number;
+  area?: string;
+  purpose?: string;
+  items?: Item[];
+  pins?: Pin[];
+};
 export type Project = {
+  name?: string;
   w: number;
   d: number;
   h: number;
@@ -36,6 +51,10 @@ export type Project = {
   article: string;
   items: Item[];
   pins: Pin[];
+  planImage?: string;
+  planImageOpacity?: number;
+  rooms?: DetectedRoom[];
+  selectedRoomId?: string;
 };
 export const money = (n: number) => n.toLocaleString("ru-RU") + " ₽";
 const product = (
@@ -137,6 +156,8 @@ export const makeItem = (p: Product, x: number, y: number): Item => ({
   quote: "",
   reason: "",
 });
+import { DEFAULT_DETECTED_ROOMS, createSampleDeveloperPlan } from "./planBlueprint";
+
 export function demo(): Project {
   const cabinet = {
     ...makeItem(catalog[3], 365, 95),
@@ -150,11 +171,12 @@ export function demo(): Project {
     source: "Имеющаяся",
   };
   return {
+    name: "Гостиная",
     w: 420,
     d: 340,
     h: 275,
     budget: 80000,
-    source: "Ручной ввод",
+    source: "План застройщика",
     tender: false,
     purpose: "",
     person: "",
@@ -165,10 +187,24 @@ export function demo(): Project {
       makeItem(catalog[1], 108, 166),
       cabinet,
     ],
+    planImage: createSampleDeveloperPlan(),
+    planImageOpacity: 0.65,
+    rooms: DEFAULT_DETECTED_ROOMS,
+    selectedRoomId: "room-living",
   };
 }
 export const size = (i: Item) =>
   i.angle % 180 ? { w: i.d, d: i.w } : { w: i.w, d: i.d };
+export const minRoomSize = 120;
+export const maxRoomSize = 2000;
+export const roomSize = (n: number) =>
+  Math.min(maxRoomSize, Math.max(minRoomSize, Math.round(n)));
+export function minimumRoomSide(p: Project, side: "w" | "d") {
+  return Math.min(p[side], p.items.reduce(
+    (minimum, item) => Math.max(minimum, Math.ceil(size(item)[side])),
+    minRoomSize,
+  ));
+}
 export function issues(p: Project) {
   const problems: Record<string, string> = {};
   for (const a of p.items) {
@@ -217,7 +253,8 @@ function valid(p: Project) {
     p.items.every(
       (i) =>
         i &&
-        catalog.some((c) => c.kind === i.kind) &&
+        typeof i.kind === "string" &&
+        i.kind.length > 0 &&
         [i.w, i.d, i.h, i.price, i.x, i.y, i.angle].every(Number.isFinite),
     ) &&
     Array.isArray(p.pins) &&
@@ -230,26 +267,107 @@ function valid(p: Project) {
     )
   );
 }
-export function load(): Project {
-  for (const read of [
-    () =>
-      location.hash.startsWith("#plan=")
-        ? decodeURIComponent(location.hash.slice(6))
-        : "",
-    () => localStorage.getItem(key),
-  ]) {
-    try {
-      const p = JSON.parse(read() || "null");
-      if (valid(p)) return {...p,items:(p as Project).items.map(i=>{const c=!i.owned&&catalog.find(c=>c.kind===i.kind&&c.name===i.name);return c?{...i,w:c.w,d:c.d,h:c.h}:i})};
-    } catch {}
-  }
-  return demo();
+const text = (v: unknown, fallback = "") =>
+  typeof v === "string" ? v : fallback;
+export function decodeProject(value: unknown): Project | null {
+  const project = value as Project;
+  return valid(project) ? normalize(project) : null;
 }
-export function csv(p: Project) {
+function normalize(p: Project): Project {
+  return {
+    name: text(p.name, "Гостиная"),
+    w: p.w,
+    d: p.d,
+    h: p.h,
+    budget: p.budget,
+    source: text(p.source, "Импорт"),
+    tender: Boolean(p.tender),
+    purpose: text(p.purpose),
+    person: text(p.person),
+    article: text(p.article),
+    items: p.items.map((i) => {
+      const c =
+        !i.owned && catalog.find((c) => c.kind === i.kind && c.name === i.name);
+      return {
+        ...i,
+        id: text(i.id) || crypto.randomUUID(),
+        name: text(i.name, "Предмет"),
+        material: text(i.material),
+        shop: text(i.shop),
+        type: text(i.type),
+        url: text(i.url),
+        source: text(i.source),
+        supplier: text(i.supplier),
+        quote: text(i.quote),
+        reason: text(i.reason),
+        owned: Boolean(i.owned),
+        locked: Boolean(i.locked),
+        ...(c ? { w: c.w, d: c.d, h: c.h } : {}),
+      };
+    }),
+    pins: p.pins.map((n) => ({
+      id: text(n.id) || crypto.randomUUID(),
+      x: n.x,
+      y: n.y,
+      text: n.text,
+    })),
+    planImage: p.planImage ? String(p.planImage) : undefined,
+    planImageOpacity: Number.isFinite(p.planImageOpacity) ? p.planImageOpacity : 0.45,
+    rooms: Array.isArray(p.rooms)
+      ? p.rooms.map((r: any) => ({
+          id: text(r.id) || crypto.randomUUID(),
+          name: text(r.name, "Комната"),
+          w: typeof r.w === "number" && r.w > 0 ? r.w : 400,
+          d: typeof r.d === "number" && r.d > 0 ? r.d : 300,
+          h: typeof r.h === "number" && r.h > 0 ? r.h : 270,
+          area: text(r.area),
+          purpose: text(r.purpose),
+          items: Array.isArray(r.items) ? r.items : undefined,
+          pins: Array.isArray(r.pins) ? r.pins : undefined,
+        }))
+      : undefined,
+    selectedRoomId: p.selectedRoomId ? String(p.selectedRoomId) : undefined,
+  };
+}
+export function readShared(): { project: Project | null; broken: boolean } {
+  if (!location.hash.startsWith("#plan="))
+    return { project: null, broken: false };
+  try {
+    const p = JSON.parse(decodeURIComponent(location.hash.slice(6)));
+    if (valid(p)) return { project: normalize(p), broken: false };
+  } catch {}
+  return { project: null, broken: true };
+}
+export function stored(): Project | null {
+  let raw = "";
+  try {
+    raw = localStorage.getItem(key) || "";
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    const p = JSON.parse(raw);
+    if (valid(p)) return normalize(p);
+  } catch {}
+  try {
+    localStorage.setItem(key + "-broken", raw);
+  } catch {}
+  return null;
+}
+export function load(): Project {
+  return readShared().project ?? stored() ?? demo();
+}
+export function csv(p: Project, sample = false) {
   const rows: (string | number)[][] = [
-    ["Проект", "Гостиная"],
+    ["Проект", p.name || "Гостиная"],
     ["Бюджет", p.budget],
   ];
+  if (sample)
+    rows.unshift([
+      "Документ",
+      "Демонстрационный пример — не является проектом пользователя",
+    ]);
   if (p.tender)
     rows.push(
       ["Назначение помещения", p.purpose],
@@ -301,7 +419,7 @@ export function csv(p: Project) {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = "Смета — Гостиная.csv";
+  a.download = (sample ? "Смета — пример" : ("Смета — " + (p.name || "Гостиная"))) + ".csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

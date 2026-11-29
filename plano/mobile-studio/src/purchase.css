@@ -1,0 +1,132 @@
+.purchase-flow {
+  color: #29332e;
+  background: #fffdf8;
+  border: 1px solid #d9d9cc;
+  border-radius: 16px;
+  padding: clamp(14px, 3vw, 26px);
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  text-align: left;
+}
+.purchase-flow h2,
+.purchase-flow h3,
+.purchase-flow h4,
+.purchase-flow p {
+  margin: 0;
+}
+.purchase-flow h2 {
+  font-size: 1.45rem;
+}
+.purchase-flow h3 {
+  font-size: 1.1rem;
+}
+.purchase-flow header p,
+.purchase-flow p,
+.purchase-flow li {
+  font-size: 0.87rem;
+  line-height: 1.5;
+}
+.purchase-flow .pf-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr));
+  gap: 9px;
+}
+.purchase-flow label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  font-size: 0.79rem;
+  color: #4b544e;
+}
+.purchase-flow input,
+.purchase-flow select,
+.purchase-flow button {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  border: 1px solid #c4cabe;
+  background: white;
+  color: #26332b;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.purchase-flow input,
+.purchase-flow select {
+  width: 100%;
+  height: 40px;
+  font-size: 16px;
+  box-sizing: border-box;
+}
+.purchase-flow button {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 38px;
+}
+.purchase-flow button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.purchase-flow button:focus-visible,
+.purchase-flow input:focus-visible,
+.purchase-flow select:focus-visible {
+  outline: 2px solid #487951;
+  outline-offset: 2px;
+}
+.purchase-flow .pf-need,
+.purchase-flow .pf-option {
+  padding: 12px;
+  border-radius: 11px;
+  border: 1px solid #d4d8cb;
+  display: grid;
+  gap: 9px;
+}
+.purchase-flow .pf-need-title,
+.purchase-flow .pf-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.purchase-flow .pf-need-title button {
+  background: none;
+  border: 0;
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+.purchase-flow .pf-add select {
+  flex: 1;
+}
+.purchase-flow .pf-primary,
+.purchase-flow .pf-option button {
+  background: #325844;
+  color: white;
+  border-color: #325844;
+}
+.purchase-flow .pf-results {
+  display: grid;
+  gap: 12px;
+}
+.purchase-flow .pf-preview {
+  width: 100%;
+  height: 136px;
+}
+.purchase-flow .pf-caution {
+  padding: 8px;
+  background: #fff1de;
+  border-radius: 6px;
+  color: #714522;
+}
+.purchase-flow ul {
+  padding-left: 20px;
+  margin: 0;
+}
+.purchase-flow a {
+  color: #245f49;
+  text-decoration: underline;
+}
+.purchase-flow .pf-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 10px;
+}

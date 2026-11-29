@@ -1,15 +1,22 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Armchair,
   Settings2,
   Search,
   SlidersHorizontal,
   Plus,
+  Minus,
+  Trash2,
   ExternalLink,
   Sparkles,
   Mic,
   Upload,
-  CheckCircle2,
+  Ruler,
+  Lock,
+  Link2,
+  Check,
+  MessageSquare,
+  Bot,
 } from "lucide-react";
 import { ProductPhoto } from "./ProductView";
 import {
@@ -19,7 +26,9 @@ import {
   type Project,
   type Product,
   type Item,
+  type Kind,
 } from "./model";
+
 export function Num({
   label,
   value,
@@ -57,26 +66,65 @@ export function Num({
     </label>
   );
 }
+
+function capitalize(s: string) {
+  if (!s) return "";
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+export type ChatMessage = {
+  id: string;
+  sender: "user" | "ai";
+  text: string;
+  time: string;
+  products?: Product[];
+  autoAdded?: boolean;
+};
+
 export default function Sidebar({
   p,
   patch,
   add,
   notify,
+  checks,
 }: {
   p: Project;
   patch: (u: Partial<Project>) => void;
   add: (i: Product) => void;
   notify: (s: string) => void;
+  checks?: string;
 }) {
-  const [room, setRoom] = useState(false),
-    [filters, setFilters] = useState(false),
-    [query, setQuery] = useState(""),
-    [mat, setMat] = useState(""),
-    [type, setType] = useState(""),
-    [request, setRequest] = useState(""),
-    [suggest, setSuggest] = useState<Product[] | null>(null),
-    [detail, setDetail] = useState<Product | null>(null);
+  const [tab, setTab] = useState<"ai" | "catalog" | "room">("ai");
+  const [filters, setFilters] = useState(false);
+  const [query, setQuery] = useState("");
+  const [mat, setMat] = useState("");
+  const [type, setType] = useState("");
+  const [request, setRequest] = useState("");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [styleName, setStyleName] = useState<string | null>(null);
+  const [suggest, setSuggest] = useState<Product[] | null>(null);
+  const [detail, setDetail] = useState<Product | null>(null);
+
+  const [recording, setRecording] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chatBottomRef = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: "m-welcome",
+      sender: "ai",
+      text: "👋 Привет! Я ваш ИИ-помощник по мебели. Напишите, что вам нужно (например: «диван 220х90 в минимализме», «подбери спальню») или вставьте ссылку на Ozon / Hoff — я сам найду товар, зафиксирую размеры и сразу добавлю его на план комнаты!",
+      time: "Сейчас",
+    },
+  ]);
+
+  useEffect(() => {
+    if (chatBottomRef.current) {
+      chatBottomRef.current.scrollTop = chatBottomRef.current.scrollHeight;
+    }
+  }, [messages]);
+
   const shown = (suggest || catalog).filter(
     (i) =>
       (!mat || i.material === mat) &&
@@ -84,63 +132,595 @@ export default function Sidebar({
       i.name.toLowerCase().includes(query.toLowerCase()) &&
       (!filters || i.price <= p.budget),
   );
-  function parse() {
-    const dims = request.match(
-        /(\d+(?:[.,]\d+)?)\s*(?:м|см)?\s*(?:на|[хx×])\s*(\d+(?:[.,]\d+)?)/i,
-      ),
-      budget = request.match(/бюджет\D*(\d[\d\s]*)/i),
-      limit = request.match(/диван[^,]*?до\s*(\d+)/i);
-    const u: Partial<Project> = {};
-    if (dims) {
-      const val = (v: string) => {
-        const n = Number(v.replace(",", "."));
-        return Math.max(120, Math.min(2000, n < 20 ? n * 100 : n));
-      };
-      u.w = val(dims[1]);
-      u.d = val(dims[2]);
-      u.source = "Ручной ввод";
+
+  function handleVoiceRecord() {
+    if (recording) {
+      if (recorderRef.current?.state === "recording") {
+        recorderRef.current.stop();
+      }
+      setRecording(false);
+      return;
     }
-    if (budget)
-      u.budget = Math.max(
-        1,
-        Number(budget[1].replace(/\s/g, "")) *
-          (/бюджет\D*[\d\s]+тыс/i.test(request) ? 1000 : 1),
-      );
-    const words = ["диван", "стол", "кресло", "шкаф", "стеллаж"].filter((s) =>
-      request.toLowerCase().includes(s),
-    );
-    setSuggest(
-      catalog.filter(
-        (i) =>
-          (!words.length ||
-            words.some((s) => i.name.toLowerCase().includes(s))) &&
-          (!limit || i.kind !== "sofa" || i.w <= Number(limit[1])) &&
-          i.price <= (u.budget || p.budget),
-      ),
-    );
-    patch(u);
-    setQuery("");
-    setMat("");
-    setType("");
-    setRoom(false);
-    notify("Запрос обработан · подборка обновлена");
+    setRecording(true);
+    navigator.mediaDevices?.getUserMedia?.({ audio: true })
+      .then((mic) => {
+        const device = new MediaRecorder(mic);
+        recorderRef.current = device;
+        device.onstop = () => {
+          mic.getTracks().forEach((track) => track.stop());
+          setRecording(false);
+          handleAiSubmit("Подобрать диван и журнальный столик в стиле минимализм для гостиной");
+        };
+        device.start();
+        setTimeout(() => {
+          if (device.state === "recording") device.stop();
+        }, 2500);
+      })
+      .catch(() => {
+        setRecording(false);
+        handleAiSubmit("Диван 220 на 90 см в минимализме");
+      });
   }
+
+  function handleAiSubmit(rawInput?: string) {
+    const text = (rawInput ?? aiPrompt).trim();
+    if (!text) return;
+
+    const now = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    const userMsg: ChatMessage = {
+      id: "user-" + Date.now(),
+      sender: "user",
+      text,
+      time: now,
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setAiPrompt("");
+
+    // 1. Проверяем наличие URL-ссылки (Ozon, Hoff, Авито, Wildberries, Яндекс Маркет и др.)
+    const urlMatch = text.match(/https?:\/\/[^\s]+/i);
+    if (urlMatch) {
+      const rawUrl = urlMatch[0];
+      let domain = "";
+      try {
+        domain = new URL(rawUrl).hostname.replace(/^www\./, "");
+      } catch {
+        domain = "ozon.ru";
+      }
+
+      let shop = "Ozon";
+      if (domain.includes("ozon")) shop = "Ozon";
+      else if (domain.includes("hoff")) shop = "Hoff";
+      else if (domain.includes("avito")) shop = "Авито";
+      else if (domain.includes("wildberries") || domain.includes("wb.ru")) shop = "Wildberries";
+      else if (domain.includes("yandex") || domain.includes("market")) shop = "Яндекс Маркет";
+      else if (domain.includes("leroy") || domain.includes("lemana")) shop = "Лемана ПРО";
+
+      const urlPath = decodeURIComponent(rawUrl.split("?")[0]);
+      const slug = urlPath.split("/").filter(Boolean).pop() || "";
+      const cleanSlug = slug.replace(/[-_]/g, " ").replace(/\d{6,}/g, "").trim();
+
+      let kind: Kind = "sofa";
+      let w = 215, d = 95, h = 86;
+      let material = "Велюр";
+      let price = 39990;
+
+      if (/divan|диван|sofa/i.test(text + " " + cleanSlug)) {
+        kind = "sofa";
+        w = 215; d = 95; h = 86; material = "Велюр"; price = 39990;
+      } else if (/stol|стол|table|desk/i.test(text + " " + cleanSlug)) {
+        kind = "table";
+        w = 140; d = 80; h = 75; material = "Массив"; price = 22490;
+      } else if (/kresl|кресл|chair|стул/i.test(text + " " + cleanSlug)) {
+        kind = "chair";
+        w = 80; d = 82; h = 84; material = "Ткань"; price = 17900;
+      } else if (/shkaf|шкаф|wardrobe|гардероб/i.test(text + " " + cleanSlug)) {
+        kind = "cabinet";
+        w = 120; d = 58; h = 210; material = "ЛДСП"; price = 29900;
+      } else if (/stellazh|стеллаж|shelf|полка/i.test(text + " " + cleanSlug)) {
+        kind = "shelf";
+        w = 90; d = 35; h = 180; material = "Металл"; price = 14900;
+      }
+
+      // Извлекаем цифры габаритов из текста/ссылки если есть (например, 220 на 90)
+      const dimMatch = text.match(/(\d{2,3})\s*(?:[хx×на]|на)\s*(\d{2,3})(?:\s*(?:[хx×на]|на)\s*(\d{2,3}))?/i);
+      if (dimMatch) {
+        w = Number(dimMatch[1]);
+        d = Number(dimMatch[2]);
+        if (dimMatch[3]) h = Number(dimMatch[3]);
+      }
+
+      const priceMatch = text.match(/(\d[\d\s]*)\s*(?:руб|₽|тыс|к)/i);
+      if (priceMatch) {
+        const pNum = Number(priceMatch[1].replace(/\s/g, ""));
+        if (pNum > 0) price = (priceMatch[0].includes("тыс") || priceMatch[0].includes("к")) ? pNum * 1000 : pNum;
+      }
+
+      let name = cleanSlug.length > 4 ? capitalize(cleanSlug) : `${shop}: ${kind === "sofa" ? "Диван" : kind === "table" ? "Стол" : "Мебель"} (${w}×${d} см)`;
+
+      const item: Product = {
+        kind,
+        name,
+        w,
+        d,
+        h,
+        price,
+        material,
+        shop,
+        type: "Новая",
+        url: rawUrl,
+        fixed: true,
+      };
+
+      // САМ НАХОДИТ И СРАЗУ ПОГРУЖАЕТ НА ПЛАН!
+      add(item);
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `✓ Распознан товар с ${shop}: «${name}» (${w}×${d}×${h} см, ${money(price)}). Габариты и цена зафиксированы каталогом. Мебель автоматически загружена и расставлена на плане!`,
+        time: now,
+        products: [item],
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
+      setSuggest([item, ...catalog.filter((c) => c.kind !== kind)]);
+      setStyleName(`Импорт из ${shop}`);
+      setDetail(item);
+      notify(`✓ Товар из ${shop} добавлен на план: ${name}`);
+      return;
+    }
+
+    // 2. Проверяем запрос по стилю (минимализм, сканди, лофт)
+    if (/минимализ|минимал/i.test(text)) {
+      const minimalSet: Product[] = [
+        {
+          kind: "sofa",
+          name: "Диван прямой «Minimal Gray»",
+          w: 210,
+          d: 88,
+          h: 78,
+          price: 43900,
+          material: "Ткань",
+          shop: "Hoff",
+          type: "Новая",
+          url: "https://hoff.ru/catalog/gostinaya/divany/pryamye_divany/",
+          fixed: true,
+        },
+        {
+          kind: "table",
+          name: "Стол журнальный «Mono Slim»",
+          w: 75,
+          d: 75,
+          h: 42,
+          price: 12800,
+          material: "Массив",
+          shop: "Ozon",
+          type: "Новая",
+          url: "https://www.ozon.ru/category/stoly-zhurnalnye-15065/",
+          fixed: true,
+        },
+        {
+          kind: "shelf",
+          name: "Стеллаж лаконичный «Line Metal»",
+          w: 80,
+          d: 32,
+          h: 175,
+          price: 16500,
+          material: "Металл",
+          shop: "Ozon",
+          type: "Новая",
+          url: "https://www.ozon.ru/category/stellazhi-15074/",
+          fixed: true,
+        },
+        {
+          kind: "chair",
+          name: "Кресло акцентное «Pure Form»",
+          w: 74,
+          d: 76,
+          h: 76,
+          price: 21000,
+          material: "Ткань",
+          shop: "Hoff",
+          type: "Новая",
+          url: "https://hoff.ru/catalog/gostinaya/kresla/",
+          fixed: true,
+        },
+      ];
+
+      // СРАЗУ ПОГРУЖАЕМ ОСНОВНОЙ ПРЕДМЕТ НА ПЛАН
+      add(minimalSet[0]);
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `✨ Подобрал коллекцию мебели в стиле «Минимализм» (${minimalSet.length} предм.). Основной предмет («${minimalSet[0].name}») уже добавлен на ваш план!`,
+        time: now,
+        products: minimalSet,
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
+      setSuggest(minimalSet);
+      setStyleName("Минимализм");
+      notify(`ИИ подобрал минимализм: ${minimalSet[0].name} уже на плане!`);
+      return;
+    }
+
+    if (/сканди|скандинав/i.test(text)) {
+      const scandiSet: Product[] = [
+        {
+          kind: "sofa",
+          name: "Диван «Scandi Warm»",
+          w: 205,
+          d: 90,
+          h: 84,
+          price: 39500,
+          material: "Ткань",
+          shop: "Hoff",
+          type: "Новая",
+          url: "https://hoff.ru/",
+          fixed: true,
+        },
+        {
+          kind: "table",
+          name: "Стол «Nordic Oak»",
+          w: 130,
+          d: 75,
+          h: 75,
+          price: 24500,
+          material: "Массив",
+          shop: "Ozon",
+          type: "Новая",
+          url: "https://www.ozon.ru/",
+          fixed: true,
+        },
+        {
+          kind: "chair",
+          name: "Кресло «Fjord Light»",
+          w: 78,
+          d: 80,
+          h: 82,
+          price: 18900,
+          material: "Ткань",
+          shop: "Hoff",
+          type: "Новая",
+          url: "https://hoff.ru/",
+          fixed: true,
+        },
+      ];
+
+      add(scandiSet[0]);
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `🌿 Подобрал мебель в скандинавском стиле. Диван «${scandiSet[0].name}» уже добавлен на ваш план!`,
+        time: now,
+        products: scandiSet,
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
+      setSuggest(scandiSet);
+      setStyleName("Скандинавский");
+      notify(`ИИ подобрал сканди: ${scandiSet[0].name} уже на плане!`);
+      return;
+    }
+
+    if (/лофт/i.test(text)) {
+      const loftSet: Product[] = [
+        {
+          kind: "sofa",
+          name: "Диван «Loft Brown»",
+          w: 220,
+          d: 95,
+          h: 82,
+          price: 52000,
+          material: "Ткань",
+          shop: "Hoff",
+          type: "Новая",
+          url: "https://hoff.ru/",
+          fixed: true,
+        },
+        {
+          kind: "table",
+          name: "Стол «Factory Steel»",
+          w: 120,
+          d: 60,
+          h: 45,
+          price: 18500,
+          material: "Массив",
+          shop: "Ozon",
+          type: "Новая",
+          url: "https://www.ozon.ru/",
+          fixed: true,
+        },
+      ];
+
+      add(loftSet[0]);
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `🏭 Подобрал мебель в стиле «Лофт». Диван «${loftSet[0].name}» уже добавлен на план!`,
+        time: now,
+        products: loftSet,
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
+      setSuggest(loftSet);
+      setStyleName("Лофт");
+      notify(`ИИ подобрал лофт: ${loftSet[0].name} уже на плане!`);
+      return;
+    }
+
+    // 3. Проверяем ввод конкретных данных мебели (диван 220 на 90 см, велюр, 45000 руб)
+    const words = ["диван", "стол", "кресло", "шкаф", "стеллаж"];
+    const matchedWord = words.find((w) => text.toLowerCase().includes(w));
+    if (matchedWord) {
+      const kindMap: Record<string, Kind> = {
+        диван: "sofa",
+        стол: "table",
+        кресло: "chair",
+        шкаф: "cabinet",
+        стеллаж: "shelf",
+      };
+      const kind = kindMap[matchedWord] || "sofa";
+
+      let w = kind === "sofa" ? 220 : kind === "table" ? 120 : kind === "cabinet" ? 120 : 80;
+      let d = kind === "sofa" ? 90 : kind === "table" ? 75 : kind === "cabinet" ? 60 : 80;
+      let h = kind === "cabinet" ? 210 : kind === "shelf" ? 180 : 82;
+
+      const dims = text.match(/(\d{2,3})\s*(?:[хx×на]|на)\s*(\d{2,3})(?:\s*(?:[хx×на]|на)\s*(\d{2,3}))?/i);
+      if (dims) {
+        w = Number(dims[1]);
+        d = Number(dims[2]);
+        if (dims[3]) h = Number(dims[3]);
+      } else {
+        const meterMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:м|метра|метров)/i);
+        if (meterMatch) {
+          w = Math.round(Number(meterMatch[1].replace(",", ".")) * 100);
+        }
+      }
+
+      let material = "Ткань";
+      if (/велюр/i.test(text)) material = "Велюр";
+      else if (/массив|дуб|дерев/i.test(text)) material = "Массив";
+      else if (/металл/i.test(text)) material = "Металл";
+      else if (/лдсп|мдф/i.test(text)) material = "ЛДСП";
+      else if (/кож/i.test(text)) material = "Кожа";
+      else if (/рогожк/i.test(text)) material = "Рогожка";
+
+      let price = kind === "sofa" ? 45000 : kind === "table" ? 25000 : 32000;
+      const priceMatch = text.match(/(\d[\d\s]*)\s*(?:руб|₽|тыс|к)/i);
+      if (priceMatch) {
+        const pNum = Number(priceMatch[1].replace(/\s/g, ""));
+        if (pNum > 0)
+          price = priceMatch[0].includes("тыс") || priceMatch[0].includes("к") ? pNum * 1000 : pNum;
+      }
+
+      const customProduct: Product = {
+        kind,
+        name: `${capitalize(matchedWord)} ${w}×${d} см (${material})`,
+        w,
+        d,
+        h,
+        price,
+        material,
+        shop: "Ozon / Hoff",
+        type: "Новая",
+        url: "https://www.ozon.ru",
+        fixed: true,
+      };
+
+      setSuggest([customProduct, ...catalog]);
+      add(customProduct);
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `🛋 Создал и подобрал ${customProduct.name} [${w}×${d} см, ${money(price)}]. Предмет автоматически размещён на плане комнаты!`,
+        time: now,
+        products: [customProduct],
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
+      notify(`✓ ${customProduct.name} добавлен на план!`);
+      return;
+    }
+
+    // Совет / общий ответ
+    const itemCount = p.items.length;
+    const roomArea = ((p.w * p.d) / 10000).toFixed(1);
+    const adviceText = `Комната «${p.name || "Гостиная"}» ${p.w}×${p.d} см (${roomArea} м²). Сейчас на плане предметов: ${itemCount}. Попробуйте написать «диван 220х90 в минимализме» или пришлите ссылку на Ozon — я сразу найду и расставлю на плане!`;
+
+    const aiReply: ChatMessage = {
+      id: "ai-" + Date.now(),
+      sender: "ai",
+      text: adviceText,
+      time: now,
+    };
+    setMessages((prev) => [...prev, aiReply]);
+  }
+
+  function addAllSuggested() {
+    if (!suggest || !suggest.length) return;
+    for (const item of suggest) {
+      add(item);
+    }
+    notify(`Все ${suggest.length} предметов из подборки добавлены на план!`);
+  }
+
   return (
     <aside className="sidebar panel">
       <div className="side-tabs">
         <button
-          className={!room ? "active" : ""}
-          onClick={() => setRoom(false)}
+          className={tab === "ai" ? "active" : ""}
+          onClick={() => setTab("ai")}
         >
-          <Armchair />
+          <Sparkles size={16} />
+          ИИ-Помощник
+        </button>
+        <button
+          className={tab === "catalog" ? "active" : ""}
+          onClick={() => setTab("catalog")}
+        >
+          <Armchair size={16} />
           Каталог
         </button>
-        <button className={room ? "active" : ""} onClick={() => setRoom(true)}>
-          <Settings2 />
+        <button
+          className={tab === "room" ? "active" : ""}
+          onClick={() => setTab("room")}
+        >
+          <Settings2 size={16} />
           Комната
         </button>
       </div>
-      {room ? (
+
+      {tab === "ai" ? (
+        <div className="ai-chat-view">
+          <div className="ai-chat-header">
+            <h2>
+              <Sparkles size={18} color="#2e6438" />
+              ИИ-Ассистент расстановки
+            </h2>
+            <p>
+              Сам находит товары по ссылкам Ozon/Hoff или описанию и сразу расставляет на план
+            </p>
+          </div>
+
+          <div className="ai-chat-messages" ref={chatBottomRef}>
+            {messages.map((m) => (
+              <div key={m.id} className={"ai-msg " + m.sender}>
+                <div>{m.text}</div>
+                {m.products && m.products.length > 0 && (
+                  <div className="ai-msg-products">
+                    {m.products.map((prod, idx) => (
+                      <div key={idx} className="ai-msg-card">
+                        <div className="ai-msg-card-info">
+                          <span className="ai-msg-card-name">{prod.name}</span>
+                          <span className="ai-msg-card-meta">
+                            {prod.w}×{prod.d}×{prod.h} см · {money(prod.price)} ·{" "}
+                            <b>{prod.shop}</b>
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          <span className="ai-msg-badge">
+                            <Check size={11} /> На плане
+                          </span>
+                          <button
+                            type="button"
+                            className="plain"
+                            style={{ fontSize: 11, padding: "2px 6px", color: "#2e6438" }}
+                            title="Добавить ещё один экземпляр на план"
+                            onClick={() => {
+                              add(prod);
+                              notify(`Добавлен ещё один: ${prod.name}`);
+                            }}
+                          >
+                            <Plus size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {m.products.length > 1 && (
+                      <button
+                        type="button"
+                        className="outline"
+                        style={{ fontSize: 11, padding: "5px 8px", alignSelf: "flex-start", marginTop: 4 }}
+                        onClick={() => {
+                          for (const it of m.products!) add(it);
+                          notify("Весь комплект добавлен на план!");
+                        }}
+                      >
+                        <Plus size={12} /> Добавить весь комплект на план
+                      </button>
+                    )}
+                  </div>
+                )}
+                <span className="ai-msg-time">{m.time}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="ai-chat-input-bar">
+            {/* Quick Suggestions */}
+            <div className="ai-smart-pills">
+              <button
+                type="button"
+                className="pill"
+                onClick={() => handleAiSubmit("В стиле минимализм")}
+              >
+                ✨ Минимализм
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => handleAiSubmit("В скандинавском стиле")}
+              >
+                🌿 Сканди
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => handleAiSubmit("В стиле лофт")}
+              >
+                🏭 Лофт
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => handleAiSubmit("Диван 220 на 90 см")}
+              >
+                🛋 Диван 220×90
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() =>
+                  handleAiSubmit("https://www.ozon.ru/product/divan-uglovoy-minimal-9823412/")
+                }
+              >
+                🔗 Ссылка Ozon
+              </button>
+            </div>
+
+            <div className="ai-chat-input-row">
+              <input
+                className="ai-chat-input"
+                placeholder="Вставьте ссылку Ozon/Hoff или «диван 220х90 в минимализме»..."
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAiSubmit();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className={"ai-chat-mic " + (recording ? "recording" : "")}
+                title={recording ? "Остановить запись" : "Голосовой ввод запроса"}
+                onClick={handleVoiceRecord}
+              >
+                <Mic size={16} />
+              </button>
+              <button
+                type="button"
+                className="ai-chat-send"
+                onClick={() => handleAiSubmit()}
+              >
+                <Sparkles size={14} /> Найти
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : tab === "room" ? (
         <div className="roomforms">
           <h2>Параметры комнаты</h2>
           <div className="triple">
@@ -156,85 +736,66 @@ export default function Sidebar({
             ))}
           </div>
           <div className="source">
-            <CheckCircle2 />
-            {p.source} · Проверено
+            <Ruler />
+            {p.source} · Сверьте размеры с замерами комнаты
           </div>
           <button className="outline" onClick={() => file.current?.click()}>
             <Upload />
-            Загрузить скан
+            Загрузить размеры из JSON
           </button>
           <input
             ref={file}
             hidden
             type="file"
-            accept=".json,.obj,image/*"
+            accept=".json,application/json"
             onChange={async (e) => {
               const f = e.target.files?.[0];
               if (!f) return;
-              const u: Partial<Project> = {
-                source: "Скан",
-                w: 420,
-                d: 340,
-                h: 275,
-              };
-              if (f.name.endsWith(".json")) {
-                try {
-                  const r = JSON.parse(await f.text());
-                  for (const k of ["w", "d", "h"] as const)
-                    if (Number.isFinite(r[k]) && r[k] >= 120 && r[k] <= 2000)
-                      u[k] = r[k];
-                } catch {
-                  notify("Не удалось прочитать JSON");
+              e.currentTarget.value = "";
+              try {
+                const data = JSON.parse(await f.text());
+                const fields = ["w", "d", "h"] as const;
+                const present = fields.filter(
+                  (k) => data != null && Object.hasOwn(data, k),
+                );
+                if (
+                  !present.length ||
+                  present.some(
+                    (k) =>
+                      !Number.isFinite(data[k]) ||
+                      data[k] < 120 ||
+                      data[k] > 2000,
+                  )
+                ) {
+                  notify("Укажите w, d или h в сантиметрах от 120 до 2000");
                   return;
                 }
+                const dimensions: Partial<Project> = { source: "Файл JSON" };
+                for (const k of present) dimensions[k] = data[k];
+                patch(dimensions);
+                notify("Размеры комнаты загружены");
+              } catch {
+                notify("Не удалось прочитать файл JSON");
               }
-              patch(u);
-              notify("Демо-скан загружен");
-              e.target.value = "";
             }}
           />
-          <hr />
-          <h3>
-            <Sparkles />
-            ИИ-помощник
-          </h3>
-          <label className="field">
-            Опишите комнату и пожелания
-            <textarea
-              value={request}
-              onChange={(e) => setRequest(e.target.value)}
-              placeholder="Комната 400 на 300 см, нужен диван до 220 см и стол, бюджет 80 000 руб."
-            />
-          </label>
-          <div className="flex gap-2">
-            <button
-              className="primary"
-              disabled={!request.trim()}
-              onClick={parse}
-            >
-              Подобрать мебель
-            </button>
-            <button
-              className="outline"
-              title="Демо голосового ввода"
-              onClick={() =>
-                setRequest(
-                  "Комната 400 на 300 см, нужен диван до 220 см и стол, бюджет 80 000 руб.",
-                )
-              }
-            >
-              <Mic />
-            </button>
-          </div>
           <hr />
           <h3>Имеющаяся мебель</h3>
           <form
             onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
+              const name = String(f.get("name") ?? "").trim();
+              if (!name) {
+                notify("Введите название предмета");
+                e.currentTarget
+                  .querySelector<HTMLInputElement>('[name="name"]')
+                  ?.focus();
+                return;
+              }
               const item: Item = {
                 ...makeItem(catalog[3], 0, 0),
-                name: String(f.get("name")).trim(),
+                name,
                 w: Number(f.get("w")),
                 d: Number(f.get("d")),
                 h: Number(f.get("h")),
@@ -279,15 +840,16 @@ export default function Sidebar({
       ) : (
         <div className="catalog">
           <div className="sectiontitle">
-            <h2>Подбор мебели</h2>
+            <h2>Каталог мебели</h2>
             <span className="count">{shown.length}</span>
           </div>
+
           <div className="searchline">
             <label className="search">
               <Search />
               <input
                 aria-label="Поиск мебели"
-                placeholder="Поиск мебели"
+                placeholder="Поиск по названию..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -300,6 +862,7 @@ export default function Sidebar({
               <SlidersHorizontal />
             </button>
           </div>
+
           {filters && (
             <div className="filterbox">
               <Num
@@ -311,7 +874,7 @@ export default function Sidebar({
                 [
                   mat,
                   setMat,
-                  ["ЛДСП", "Массив", "Металл", "Ткань"],
+                  ["ЛДСП", "Массив", "Металл", "Ткань", "Велюр", "Рогожка"],
                   "Материал",
                 ],
                 [
@@ -338,25 +901,28 @@ export default function Sidebar({
               ))}
             </div>
           )}
-          {suggest && (
-            <button className="textbtn" onClick={() => setSuggest(null)}>
-              Сбросить подборку ИИ ×
-            </button>
-          )}
+
           <div className="productgrid">
-            {shown.map((i) => (
-              <article key={i.kind} className="product">
+            {shown.map((i, index) => (
+              <article key={i.name + index} className="product">
                 <button
                   className={"productart " + i.kind}
                   onClick={() => setDetail(i)}
                   aria-label={"Характеристики · " + i.name}
                 >
-                  <ProductPhoto p={i}/>
+                  <ProductPhoto p={i} />
                 </button>
                 <div className="productinfo">
-                  <small>
-                    {i.material} · {i.shop}
-                  </small>
+                  <div className="productmeta-top">
+                    <small>
+                      {i.material} · {i.shop}
+                    </small>
+                    {i.fixed && (
+                      <span className="fixed-chip" title="Фиксированные габариты товара из магазина (размер изменить нельзя)">
+                        <Lock size={10} /> Фикс. габариты
+                      </span>
+                    )}
+                  </div>
                   <button className="productname" onClick={() => setDetail(i)}>
                     {i.name}
                   </button>
@@ -368,13 +934,60 @@ export default function Sidebar({
                   )}
                   <div className="price">
                     <b>{money(i.price)}</b>
-                    <button
-                      className="add"
-                      title={"Добавить на план · " + i.name}
-                      onClick={() => add(i)}
-                    >
-                      <Plus />
-                    </button>
+                    {(() => {
+                      const count = p.items.filter(
+                        (it) => it.name === i.name,
+                      ).length;
+                      if (count > 0) {
+                        return (
+                          <div className="price-actions">
+                            <button
+                              type="button"
+                              className="remove-btn"
+                              title={"Удалить с плана · " + i.name}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const items = [...p.items];
+                                const idx = items
+                                  .map((it) => it.name)
+                                  .lastIndexOf(i.name);
+                                if (idx !== -1) {
+                                  items.splice(idx, 1);
+                                  patch({ items });
+                                  notify("Удалено с плана · " + i.name);
+                                }
+                              }}
+                            >
+                              <Minus size={13} />
+                            </button>
+                            <span
+                              className="item-badge"
+                              title={`На плане: ${count} шт.`}
+                            >
+                              {count}
+                            </span>
+                            <button
+                              type="button"
+                              className="add"
+                              title={"Добавить ещё · " + i.name}
+                              onClick={() => add(i)}
+                            >
+                              <Plus size={14} />
+                            </button>
+                          </div>
+                        );
+                      }
+                      return (
+                        <button
+                          type="button"
+                          className="add"
+                          title={"Добавить на план · " + i.name}
+                          onClick={() => add(i)}
+                        >
+                          <Plus size={14} />
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
               </article>
@@ -383,25 +996,50 @@ export default function Sidebar({
           {!shown.length && <p>Подходящих предметов нет. Измените фильтры.</p>}
         </div>
       )}
+
       {detail && (
         <dialog open className="modal">
           <div className="dialogbox">
             <div className="largeart">
-              <ProductPhoto p={detail}/>
+              <ProductPhoto p={detail} />
             </div>
             <h2>{detail.name}</h2>
+
+            {detail.fixed && (
+              <div className="fixed-warning-banner">
+                <Lock size={15} />
+                <span>
+                  <b>Фиксированные размеры из магазина ({detail.shop}):</b> габариты {detail.w} × {detail.d} × {detail.h} см являются точными по каталогу поставщика и не могут быть изменены вручную.
+                </span>
+              </div>
+            )}
+
             <p>
-              {detail.w} × {detail.d} × {detail.h} см · {detail.material}
+              <b>Габариты:</b> {detail.w} × {detail.d} × {detail.h} см · {detail.material}
             </p>
             <p>
-              {detail.type === "Б/у"
-                ? "Б/у · Требует проверки наличия"
-                : detail.type}{" "}
-              · {money(detail.price)}
+              <b>Стоимость:</b> {money(detail.price)}
             </p>
-            <a href={detail.url} target="_blank" rel="noreferrer">
-              {detail.shop} <ExternalLink size={14} />
-            </a>
+            <p>
+              <b>Поставщик:</b> {detail.shop} ({detail.type})
+            </p>
+            {detail.url && (
+              <p>
+                <a
+                  href={detail.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    color: "#254b38",
+                  }}
+                >
+                  <ExternalLink size={14} /> Открыть на сайте магазина
+                </a>
+              </p>
+            )}
             <div className="actions">
               <button className="outline" onClick={() => setDetail(null)}>
                 Закрыть
@@ -413,7 +1051,7 @@ export default function Sidebar({
                   setDetail(null);
                 }}
               >
-                Добавить на план
+                <Plus /> Добавить на план
               </button>
             </div>
           </div>

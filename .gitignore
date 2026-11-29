@@ -1,5 +1,12 @@
 node_modules/
 dist/
 restore-six/
+*.log
+*.pyc
+__pycache__/
 .env
-
+.env.local
+.DS_Store
+Thumbs.db
+dynasty.zip
+dynasty_extracted/
