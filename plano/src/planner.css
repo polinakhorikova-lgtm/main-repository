@@ -32,10 +32,9 @@
   gap: 12px 20px;
   align-items: center;
   margin: 8px 0 14px;
-  padding: 10px 0 14px;
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-  border-radius: 0;
+  padding: clamp(12px, 2.5vw, 19px);
+  border: 1px solid var(--project-outline, #bdb5a6);
+  border-radius: 12px;
   background: none;
 }
 
