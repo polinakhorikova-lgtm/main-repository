@@ -11,10 +11,12 @@ import {
   ShieldCheck,
   TriangleAlert,
   Camera,
+  Trash2,
 } from "lucide-react";
 import { maxRoomSize, minimumRoomSide, size, type Item, type Project } from "./model";
 import { demoRise, HomeFurniture, HomeRoomFloor } from "./HomeRoomScene";
 import { rotateOnPlan } from "./geometry/rotateOnPlan";
+import { DEFAULT_DETECTED_ROOMS } from "./planBlueprint";
 
 type Props = {
   p: Project;
@@ -31,6 +33,7 @@ type Props = {
   openPlanUpload?: () => void;
   deleteItem?: (id: string) => void;
   deletePin?: (id: string) => void;
+  notify?: (msg: string) => void;
 };
 
 const previewOrbit = { angle: -32, tilt: 0.68, roll: 0 };
@@ -150,6 +153,7 @@ export default function Plan({
   openPlanUpload,
   deleteItem,
   deletePin,
+  notify,
 }: Props) {
   const [iso, setIso] = useState(true),
     [orbit, setOrbit] = useState(preview ? previewOrbit : editorOrbit),
@@ -158,7 +162,28 @@ export default function Plan({
     [pin, setPin] = useState(""),
     [outlet, setOutlet] = useState<number | null>(null),
     [actionWarning, setActionWarning] = useState(""),
+    [showPlanOverlayIn2D, setShowPlanOverlayIn2D] = useState(true),
     [showPlanOverlayIn3D, setShowPlanOverlayIn3D] = useState(false);
+
+  const planFileRef = useRef<HTMLInputElement>(null);
+
+  function handlePlanFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      patch?.({
+        planImage: dataUrl,
+        planImageOpacity: 0.65,
+        source: "План застройщика",
+        rooms: p.rooms && p.rooms.length > 0 ? p.rooms : DEFAULT_DETECTED_ROOMS,
+      });
+      notify?.("Чертёж застройщика загружен · 6 зон квартиры");
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  }
 
   const seenOutlets = useRef(new Set<number>());
   const displayedOrbit = useRef(orbit);
@@ -472,7 +497,7 @@ export default function Plan({
         />
       )}
 
-      {(!iso || showPlanOverlayIn3D) && p.planImage && (
+      {((!iso && showPlanOverlayIn2D) || (iso && showPlanOverlayIn3D)) && p.planImage && (
         <image
           href={p.planImage}
           x="0"
@@ -708,17 +733,43 @@ export default function Plan({
             >
               <Layers2 /> Зоны проходов
             </button>
-            {openPlanUpload && (
+            <input
+              type="file"
+              ref={planFileRef}
+              style={{ display: "none" }}
+              accept="image/*,.pdf"
+              onChange={handlePlanFileChange}
+            />
+            <button
+              className={"zonebutton " + (p.planImage ? "on" : "")}
+              title={
+                p.planImage
+                  ? "Сменить чертёж от застройщика"
+                  : "Загрузить фото чертежа от застройщика"
+              }
+              onClick={() => planFileRef.current?.click()}
+            >
+              <Camera size={14} /> {p.planImage ? "Сменить чертёж" : "Фото застройщика"}
+            </button>
+            {p.planImage && (
               <button
-                className={"zonebutton " + (p.planImage ? "on" : "")}
-                title={
-                  p.planImage
-                    ? "План от застройщика активен (нажмите для настройки)"
-                    : "Загрузить фото от застройщика"
-                }
-                onClick={openPlanUpload}
+                className="zonebutton"
+                title="Удалить подложку чертежа"
+                onClick={() => {
+                  patch?.({ planImage: undefined });
+                  notify?.("Чертёж застройщика удалён");
+                }}
               >
-                <Camera size={14} /> {p.planImage ? "План застройщика" : "Фото застройщика"}
+                <Trash2 size={14} /> Убрать чертёж
+              </button>
+            )}
+            {!iso && p.planImage && (
+              <button
+                className={"zonebutton " + (showPlanOverlayIn2D ? "on" : "")}
+                title={showPlanOverlayIn2D ? "Скрыть чертёж в 2D" : "Показать чертёж в 2D"}
+                onClick={() => setShowPlanOverlayIn2D(!showPlanOverlayIn2D)}
+              >
+                {showPlanOverlayIn2D ? "Чертёж: Виден" : "Чертёж: Скрыт"}
               </button>
             )}
             {iso && p.planImage && (

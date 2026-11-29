@@ -156,6 +156,8 @@ export const makeItem = (p: Product, x: number, y: number): Item => ({
   quote: "",
   reason: "",
 });
+import { DEFAULT_DETECTED_ROOMS, createSampleDeveloperPlan } from "./planBlueprint";
+
 export function demo(): Project {
   const cabinet = {
     ...makeItem(catalog[3], 365, 95),
@@ -169,11 +171,12 @@ export function demo(): Project {
     source: "Имеющаяся",
   };
   return {
+    name: "Гостиная",
     w: 420,
     d: 340,
     h: 275,
     budget: 80000,
-    source: "Ручной ввод",
+    source: "План застройщика",
     tender: false,
     purpose: "",
     person: "",
@@ -184,6 +187,10 @@ export function demo(): Project {
       makeItem(catalog[1], 108, 166),
       cabinet,
     ],
+    planImage: createSampleDeveloperPlan(),
+    planImageOpacity: 0.65,
+    rooms: DEFAULT_DETECTED_ROOMS,
+    selectedRoomId: "room-living",
   };
 }
 export const size = (i: Item) =>

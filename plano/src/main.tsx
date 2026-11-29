@@ -27,7 +27,7 @@ import {
 import Sidebar from "./Sidebar";
 import AiPanel from './AiPanel';
 import ProjectSync, { type ProjectConnection } from './ProjectSync';
-import DeveloperPlanModal from "./DeveloperPlanModal";
+import { DEFAULT_DETECTED_ROOMS } from "./planBlueprint";
 import Plan from "./Plan";
 import Estimate from "./Estimate";
 import {
@@ -70,8 +70,6 @@ const copyBanner: React.CSSProperties = {
 };
 function App() {
   const [showAi, setShowAi] = useState(false);
-  const [showPlanUpload, setShowPlanUpload] = useState(false);
-  const [pendingPlanFile, setPendingPlanFile] = useState<File | undefined>();
   const [storefront, showStorefront] = useState(
     () => !location.hash.startsWith("#plan="),
   );
@@ -144,7 +142,6 @@ function App() {
         setExp(false);
         setNote(null);
         setComment(false);
-        setShowPlanUpload(false);
       }
     };
     window.addEventListener("keydown", close);
@@ -399,14 +396,25 @@ function App() {
             showStorefront(false);
             setTab("План");
             window.scrollTo(0, 0);
-            setShowPlanUpload(true);
           }}
           uploadPlan={(file?: File) => {
             showStorefront(false);
             setTab("План");
             window.scrollTo(0, 0);
-            setPendingPlanFile(file);
-            setShowPlanUpload(true);
+            if (file) {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const dataUrl = reader.result as string;
+                patch({
+                  planImage: dataUrl,
+                  planImageOpacity: 0.65,
+                  source: "План застройщика",
+                  rooms: p.rooms && p.rooms.length > 0 ? p.rooms : DEFAULT_DETECTED_ROOMS,
+                });
+                notify("✓ Чертёж застройщика загружен · 6 зон квартиры");
+              };
+              reader.readAsDataURL(file);
+            }
           }}
         />
       );
@@ -445,8 +453,7 @@ function App() {
           <button
             type="button"
             className="breadcrumb-link"
-            onClick={() => setShowPlanUpload(true)}
-            title="Открыть чертёж и помещения квартиры"
+            title="Помещения квартиры"
           >
             <FolderClosed size={14} /> Квартира
           </button>
@@ -658,7 +665,7 @@ function App() {
             comment={comment}
             setComment={setComment}
             addPin={(x, y) => setNote({ x, y })}
-            openPlanUpload={() => setShowPlanUpload(true)}
+            notify={notify}
             deleteItem={(id) => {
               patch({ items: p.items.filter((item) => item.id !== id) });
               select("");
@@ -783,30 +790,6 @@ function App() {
             </div>
           </form>
         </dialog>
-      )}
-      {showPlanUpload && (
-        <DeveloperPlanModal
-          project={p}
-          initialFile={pendingPlanFile}
-          onApply={(data) => {
-            patch({
-              name: data.name,
-              w: data.w,
-              d: data.d,
-              source: data.source,
-              planImage: data.planImage,
-              planImageOpacity: data.planImageOpacity,
-              rooms: data.rooms,
-              selectedRoomId: data.selectedRoomId,
-            });
-            setPendingPlanFile(undefined);
-          }}
-          onClose={() => {
-            setShowPlanUpload(false);
-            setPendingPlanFile(undefined);
-          }}
-          notify={notify}
-        />
       )}
       {msg && (
         <div role="status" className="toast">
