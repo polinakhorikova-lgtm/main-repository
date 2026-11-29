@@ -1,5 +1,8 @@
 ﻿import { defineConfig, type Plugin } from "vite";
 
+import { loadEnv } from "vite";
+import { readMarketplaceProduct } from "./server/marketplace.mjs";
+
 // Bundle the prototype into one HTML file so it also opens from disk.
 function standaloneHtml(): Plugin {
   return {
@@ -33,27 +36,35 @@ function standaloneHtml(): Plugin {
   };
 }
 
-const aiOrigin = "http://127.0.0.1:4174";
+export default defineConfig(({ mode }) => {
+  const { FORMA_PORT } = loadEnv(mode, process.cwd(), "FORMA_PORT");
+  const aiOrigin = "http://127.0.0.1:" + (FORMA_PORT || "4174");
 
-export default defineConfig({
-  plugins: [standaloneHtml()],
-  server: {
-    proxy: {
-      "/api/ai": {
-        target: aiOrigin,
-        changeOrigin: true,
-        configure(proxy) {
-          proxy.on("proxyReq", (upstream, request) => {
-            const origin = request.headers.origin;
-            if (!origin || !URL.canParse(origin)) return;
-            const source = new URL(origin);
-            const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(source.hostname);
-            if (loopback && source.protocol === "http:" && Number(source.port) === request.socket.localPort) {
-              upstream.setHeader("Origin", aiOrigin);
-            }
-          });
+  return {
+    plugins: [standaloneHtml(), {
+      name: "marketplace-product",
+      configureServer(server) {
+        server.middlewares.use(readMarketplaceProduct);
+      },
+    }],
+    server: {
+      proxy: {
+        "/api/ai": {
+          target: aiOrigin,
+          changeOrigin: true,
+          configure(proxy) {
+            proxy.on("proxyReq", (upstream, request) => {
+              const origin = request.headers.origin;
+              if (!origin || !URL.canParse(origin)) return;
+              const source = new URL(origin);
+              const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(source.hostname);
+              if (loopback && source.protocol === "http:" && Number(source.port) === request.socket.localPort) {
+                upstream.setHeader("Origin", aiOrigin);
+              }
+            });
+          },
         },
       },
     },
-  },
+  };
 });

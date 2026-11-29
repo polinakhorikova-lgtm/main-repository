@@ -44,6 +44,16 @@ function touchDistance(points: Map<number, DOMPoint>) {
 
 function Drawing({ i, iso }: { i: Item; iso: boolean }) {
   const { w, d, kind } = i;
+  if (i.demoShape === "bed") return (
+    <g stroke="#8d7b68">
+      <rect width={w} height={d} rx="3" fill="#d6c6ae" />
+      <rect x={w * .06} y={d * .39} width={w * .88} height={d * .55} rx="3" fill="#9fa78c" />
+      {[.1, .54].map((x) => <rect key={x} x={w * x} y={d * .1} width={w * .36} height={d * .2} rx="3" fill="#eee9db" />)}
+    </g>
+  );
+  if (i.demoShape === "bench" || i.demoShape === "generic" || i.demoShape === "dresser") {
+    return <rect width={w} height={d} rx="3" fill="#d6c6ae" stroke="#8d7b68" />;
+  }
   if (i.demoShape === "rug") {
     return (
       <g fill="none" stroke="#9a786a">

@@ -1,8 +1,22 @@
 import Volume from "./Volume";
+import { demoRise, HomeFurniture } from "./HomeRoomScene";
 import { type Product, type Kind } from "./model";
 
 const order: Kind[] = ["chair", "sofa", "table", "cabinet", "desk", "shelf"];
 export function ProductPhoto({ p }: { p: Product }) {
+  if (p.imported) {
+    const tilt = .68;
+    const angle = -26;
+    const span = Math.hypot(p.w, p.d) + 12;
+    const rise = demoRise(p.h, tilt);
+    return <div className="model-photo">
+      <svg role="img" aria-label={`Схематичная модель · ${p.name}`} viewBox={`${-span / 2} ${-rise - 8} ${span * 1.6} ${span + rise}`}>
+        <g transform={`scale(1 ${tilt}) rotate(${angle})`}>
+          <HomeFurniture item={{ ...p, angle: 0 }} angle={angle} tilt={tilt} />
+        </g>
+      </svg>
+    </div>;
+  }
   if (p.url.includes("1345210373"))
     return (
       <div className="model-photo">

@@ -238,15 +238,16 @@ export function HomeRoomFloor({ w, d, showWalls, ...camera }: Camera & { w: numb
   );
 }
 
-export function HomeFurniture({ item, ...camera }: Camera & { item: Item }) {
+export function HomeFurniture({ item, ...camera }: Camera & { item: Pick<Item, "w" | "d" | "h" | "kind" | "demoShape" | "angle" | "imported"> }) {
   const { w, d, h, kind, demoShape } = item;
+  const wood = item.imported ? { ...oak, top: "#bd9b7c" } : oak;
   const view = projector({ ...camera, angle: camera.angle + item.angle });
   const block = (x: number, y: number, width: number, depth: number, z: number, top: number, finish: Finish, r = 0) =>
     prism(view, rounded(x, y, width, depth, r), z, top, finish);
   const round = (x: number, y: number, width: number, depth: number, z: number, top: number, finish: Finish, taper = 1) =>
     prism(view, oval(x, y, width, depth), z, top, finish, oval(x, y, width * taper, depth * taper));
   const legs = (inset: number, top: number) => [inset, w - inset].flatMap(x =>
-    [inset, d - inset].map(y => <g key={`${x},${y}`}>{round(x, y, 5.5, 5.5, 0, top, oak, .73)}</g>));
+    [inset, d - inset].map(y => <g key={`${x},${y}`}>{round(x, y, 5.5, 5.5, 0, top, wood, .73)}</g>));
   let drawing: ReactNode;
 
   if (demoShape === "rug") return (
@@ -257,7 +258,31 @@ export function HomeFurniture({ item, ...camera }: Camera & { item: Item }) {
     </g>
   );
 
-  if (kind === "sofa" || kind === "chair") {
+  if (demoShape === "bed") {
+    const mattress = h * .56;
+    drawing = <>
+      {block(0, 0, w, d, 5, mattress * .65, wood, 2)}
+      {block(w * .025, d * .03, w * .95, d * .94, mattress * .65, mattress, plaster, 4)}
+      {block(0, 0, w, d * .04, 0, h, wood, 3)}
+      {block(w * .1, d * .09, w * .36, d * .21, mattress, mattress + 4, plaster, 4)}
+      {block(w * .54, d * .09, w * .36, d * .21, mattress, mattress + 4, plaster, 4)}
+      {block(w * .03, d * .37, w * .94, d * .57, mattress, mattress + 2, { ...plaster, top: "#929c81" }, 2)}
+    </>;
+  } else if (item.imported && kind === "cabinet") {
+    const drawers = demoShape === "nightstand" ? 1 : demoShape === "dresser" ? 3 : 0;
+    const base = drawers ? h * .21 : 0;
+    drawing = <>
+      {drawers > 0 && legs(Math.min(w, d) * .15, base + 1)}
+      {block(0, 0, w, d, base, h, wood, 2)}
+      {demoShape !== "generic" && view.along > 0 && (drawers > 0 ?
+        Array.from({ length: drawers }, (_, i) => {
+          const z = base + ((i + 1) * (h - base)) / (drawers + 1);
+          return <polyline key={i} points={view.points([[w * .1, d + .2, z], [w * .9, d + .2, z]])} stroke="#694d35" strokeWidth="1.1" />;
+        }) : <polyline points={view.points([[w / 2, d + .2, h * .06], [w / 2, d + .2, h * .94]])} stroke="#694d35" strokeWidth="1.1" />)}
+    </>;
+  } else if (demoShape === "bench") {
+    drawing = <>{legs(Math.min(w, d) * .16, h * .72)}{block(0, 0, w, d, h * .7, h, plaster, 5)}</>;
+  } else if (kind === "sofa" || kind === "chair") {
     const chair = kind === "chair";
     const cloth = chair
       ? { top: "#a99176", side: "#8a715a", dark: "#735b49", edge: "#6b5746" }
@@ -334,7 +359,7 @@ export function HomeFurniture({ item, ...camera }: Camera & { item: Item }) {
     </>;
   } else {
     drawing = <>
-      {legs(7, h - 4)}{block(0, 0, w, d, h - 5, h, oak, 3)}
+      {legs(7, h - 4)}{block(0, 0, w, d, h - 5, h, wood, 3)}
       {round(w * .65, d * .55, 15, 15, h, h + 16, ceramic, .77)}
       <polyline points={view.points([[w * .65, d * .55, h + 15], [w * .62, d * .5, h + 23], [w * .7, d * .49, h + 28]])}
         fill="none" stroke="#687756" strokeWidth="1.8" />

@@ -36,6 +36,7 @@ import {
   key,
   makeItem,
   money,
+  priceLabel,
   readShared,
   stored,
   type Project,
@@ -201,12 +202,20 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
       }));
     };
   function add(product: Product) {
-    const a = makeItem(
-      product,
-      Math.round((p.w - product.w) / 2),
-      Math.round((p.d - product.d) / 2),
-    );
-    patch({ items: [...p.items, a] });
+    const fits = product.w <= p.w && product.d <= p.d;
+    const fitsRotated = product.d <= p.w && product.w <= p.d;
+    if (product.imported && (product.h > p.h || (!fits && !fitsRotated))) {
+      notify("Товар не помещается в комнате · «" + product.name + "»");
+      return false;
+    }
+    const a = makeItem(product, 0, 0);
+    setSample(false);
+    setP((previous) => {
+      const rotate = (a.w > previous.w || a.d > previous.d) && a.d <= previous.w && a.w <= previous.d;
+      const x = Math.round((previous.w - (rotate ? a.d : a.w)) / 2);
+      const y = Math.round((previous.d - (rotate ? a.w : a.d)) / 2);
+      return { ...previous, items: [...previous.items, { ...a, x, y, angle: rotate ? 90 : 0 }] };
+    });
     select(a.id);
     setTab("План");
     if (window.matchMedia("(max-width: 800px)").matches)
@@ -214,6 +223,14 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
         document.querySelector(".workspace")?.scrollIntoView({ block: "start" }),
       );
     notify("Добавлено на план · " + a.name);
+    return true;
+  }
+  function importProduct(product: Product) {
+    setSample(false);
+    setP((previous) => ({
+      ...previous,
+      importedProducts: [product, ...(previous.importedProducts ?? []).filter((item) => item.url !== product.url)],
+    }));
   }
   function saveCopy() {
     setKept(true);
@@ -309,6 +326,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
   function exportExcel() {
     setExp(false);
     const total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0);
+    const priceTotalLabel = p.items.some((i) => !i.owned && i.priceMissing) ? "Итого по известным ценам" : "Итого к закупке";
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
@@ -345,7 +363,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
     <Cell ss:MergeAcross="6" ss:StyleID="Title"><Data ss:Type="String">Смета комплектации — ${p.name || "Комната"} (${p.w} × ${p.d} см)</Data></Cell>
    </Row>
    <Row>
-    <Cell ss:MergeAcross="6"><Data ss:Type="String">Бюджет: ${p.budget.toLocaleString("ru-RU")} ₽ | Итого к закупке: ${total.toLocaleString("ru-RU")} ₽</Data></Cell>
+    <Cell ss:MergeAcross="6"><Data ss:Type="String">Бюджет: ${p.budget.toLocaleString("ru-RU")} ₽ | ${priceTotalLabel}: ${total.toLocaleString("ru-RU")} ₽</Data></Cell>
    </Row>
    <Row ss:Index="4" ss:StyleID="Header">
     <Cell><Data ss:Type="String">№</Data></Cell>
@@ -354,20 +372,20 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
     <Cell><Data ss:Type="String">Габариты (Ш×Г×В), см</Data></Cell>
     <Cell><Data ss:Type="String">Материал</Data></Cell>
     <Cell><Data ss:Type="String">Магазин / Источник</Data></Cell>
-    <Cell><Data ss:Type="String">Фиксированная цена</Data></Cell>
+    <Cell><Data ss:Type="String">Цена</Data></Cell>
    </Row>
    ${p.items.map((it, idx) => `
    <Row>
     <Cell><Data ss:Type="Number">${idx + 1}</Data></Cell>
     <Cell><Data ss:Type="String">${it.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</Data></Cell>
-    <Cell><Data ss:Type="String">${it.kind}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.furnitureType || it.kind}</Data></Cell>
     <Cell><Data ss:Type="String">${it.w} × ${it.d} × ${it.h}</Data></Cell>
     <Cell><Data ss:Type="String">${it.material || "—"}</Data></Cell>
     <Cell><Data ss:Type="String">${it.owned ? "Имеющаяся мебель" : it.shop || "Ozon / Hoff"}</Data></Cell>
-    <Cell ss:StyleID="Number"><Data ss:Type="Number">${it.owned ? 0 : it.price}</Data></Cell>
+    ${!it.owned && it.priceMissing ? '<Cell><Data ss:Type="String">Цена не указана</Data></Cell>' : `<Cell ss:StyleID="Number"><Data ss:Type="Number">${it.owned ? 0 : it.price}</Data></Cell>`}
    </Row>`).join("")}
    <Row ss:StyleID="Total">
-    <Cell ss:MergeAcross="5"><Data ss:Type="String">ИТОГО К ОПЛАТЕ</Data></Cell>
+    <Cell ss:MergeAcross="5"><Data ss:Type="String">${priceTotalLabel}</Data></Cell>
     <Cell ss:StyleID="Number"><Data ss:Type="Number">${total}</Data></Cell>
    </Row>
   </Table>
@@ -417,13 +435,15 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
       "#plan=" +
       encodeURIComponent(JSON.stringify(p)),
     total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0);
+  const hasMissingPrices = p.items.some((item) => !item.owned && item.priceMissing);
   const problems = issues(p);
   const checks = [
     "Комната: " + p.w + " × " + p.d + " см.",
     "Смета: " + money(total) + ". Бюджет: " + money(p.budget) + ".",
-    total > p.budget ? "Превышение бюджета: " + money(total - p.budget) + "." : "Бюджет соблюдён.",
+    total > p.budget ? "Превышение бюджета: " + money(total - p.budget) + "." : hasMissingPrices ? "Часть цен не указана, итоговый бюджет пока неизвестен." : "Бюджет соблюдён.",
     ...p.items.map((item) => item.name + ": " + (problems[item.id] || "проверки планировщика не выявили препятствий.")),
-    "Планировщик проверяет дверь комнаты. Зона открывания створок шкафа неизвестна.",
+    "Планировщик проверяет дверь комнаты.",
+    ...(p.items.some((item) => item.kind === "cabinet" && !item.demoShape) ? ["Зона открывания створок шкафа неизвестна."] : []),
   ].join("\n").slice(0, 12000);
   return (
     <>
@@ -584,7 +604,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
               notify("Заметка удалена");
             }}
           />
-          <Sidebar p={p} patch={patch} add={add} notify={notify} checks={checks} />
+          <Sidebar p={p} patch={patch} add={add} importProduct={importProduct} notify={notify} checks={checks} />
           <Estimate
             p={p}
             selected={sel}
@@ -778,7 +798,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
                   {i.w} × {i.d} × {i.h}
                 </td>
                 <td>{i.owned ? "Имеющаяся мебель" : i.source}</td>
-                <td>{money(i.owned ? 0 : i.price)}</td>
+                <td>{priceLabel(i)}</td>
                 {p.tender && (
                   <td>
                     {i.supplier} {i.quote} {i.reason}
@@ -788,7 +808,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
             ))}
           </tbody>
         </table>
-        <h2>Итого {money(total)}</h2>
+        <h2>{hasMissingPrices ? "Итого по известным ценам" : "Итого"} {money(total)}</h2>
         <p>Бюджет {money(p.budget)}</p>
       </article>
     </>

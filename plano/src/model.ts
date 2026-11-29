@@ -1,4 +1,6 @@
 export type Kind = "sofa" | "table" | "cabinet" | "chair" | "desk" | "shelf";
+import { marketplaceLink } from "./marketplaceProduct";
+
 export type Product = {
   kind: Kind;
   name: string;
@@ -11,9 +13,12 @@ export type Product = {
   type: string;
   url: string;
   fixed?: boolean;
+  priceMissing?: boolean;
+  imported?: boolean;
+  furnitureType?: string;
+  demoShape?: "rug" | "tv" | "nightstand" | "plant" | "dresser" | "bed" | "bench" | "generic";
 };
 export type Item = Product & {
-  demoShape?: "rug" | "tv" | "nightstand" | "plant";
   fixed?: boolean;
   id: string;
   x: number;
@@ -51,12 +56,15 @@ export type Project = {
   article: string;
   items: Item[];
   pins: Pin[];
+  importedProducts?: Product[];
   planImage?: string;
   planImageOpacity?: number;
   rooms?: DetectedRoom[];
   selectedRoomId?: string;
 };
 export const money = (n: number) => n.toLocaleString("ru-RU") + " ₽";
+export const priceLabel = (product: Product & { owned?: boolean }) =>
+  product.owned ? money(0) : product.priceMissing ? "Цена не указана" : money(product.price);
 const product = (
   kind: Kind,
   name: string,
@@ -274,6 +282,21 @@ export function decodeProject(value: unknown): Project | null {
   return valid(project) ? normalize(project) : null;
 }
 function normalize(p: Project): Project {
+  const importedProducts = new Map<string, Product>();
+  for (const item of Array.isArray(p.importedProducts) ? p.importedProducts : []) {
+    if (!item || typeof item.url !== "string" || !catalog.some(({ kind }) => kind === item.kind) ||
+        ![item.w, item.d, item.h].every((value) => Number.isFinite(value) && value >= 5 && value <= 2000) ||
+        !Number.isFinite(item.price) || item.price < 0) continue;
+    const link = marketplaceLink(item.url);
+    if (!link || !("url" in link)) continue;
+    importedProducts.set(link.url, {
+      kind: item.kind, name: text(item.name, "Предмет мебели"), w: item.w, d: item.d, h: item.h,
+      price: item.priceMissing ? 0 : item.price, priceMissing: Boolean(item.priceMissing),
+      material: text(item.material), shop: link.store, type: "Новая", url: link.url, fixed: true, imported: true,
+      furnitureType: text(item.furnitureType) || undefined,
+      demoShape: ["nightstand", "dresser", "bed", "bench", "generic"].includes(item.demoShape ?? "") ? item.demoShape : undefined,
+    });
+  }
   return {
     name: text(p.name, "Гостиная"),
     w: p.w,
@@ -287,7 +310,7 @@ function normalize(p: Project): Project {
     article: text(p.article),
     items: p.items.map((i) => {
       const c =
-        !i.owned && catalog.find((c) => c.kind === i.kind && c.name === i.name);
+        !i.owned && !i.imported && catalog.find((c) => c.kind === i.kind && c.name === i.name);
       return {
         ...i,
         id: text(i.id) || crypto.randomUUID(),
@@ -311,6 +334,7 @@ function normalize(p: Project): Project {
       y: n.y,
       text: n.text,
     })),
+    importedProducts: importedProducts.size ? [...importedProducts.values()] : undefined,
     planImage: p.planImage ? String(p.planImage) : undefined,
     planImageOpacity: Number.isFinite(p.planImageOpacity) ? p.planImageOpacity : 0.45,
     rooms: Array.isArray(p.rooms)
@@ -391,13 +415,13 @@ export function csv(p: Project, sample = false) {
       i.w,
       i.d,
       i.h,
-      i.owned ? 0 : i.price,
+      i.owned ? 0 : i.priceMissing ? "Цена не указана" : i.price,
       i.source,
       ...(p.tender ? [i.supplier, i.quote, i.reason] : []),
     ]),
   );
   rows.push([
-    "Итого",
+    p.items.some((i) => !i.owned && i.priceMissing) ? "Итого по известным ценам" : "Итого",
     p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0),
   ]);
   const contents = rows

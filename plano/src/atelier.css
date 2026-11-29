@@ -827,6 +827,7 @@ header .navdivider {
   padding-right: 4px;
 }
 .ai-msg {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 4px;

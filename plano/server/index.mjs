@@ -1,8 +1,9 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { AiError, compatibleProvider, defaultProvider } from "./provider.mjs";
+import { AiError, defaultProvider, resolveTextModel } from "./provider.mjs";
 import { matches, schemas } from "./contracts.mjs";
+import { readMarketplaceProduct } from "./marketplace.mjs";
 
 const instructions = {
   brief: "Разбери русскоязычное описание комнаты. Приведи размеры к сантиметрам, бюджет к рублям. Сохрани мебель, пожелания и ограничения. Для недостающих данных используй null. Не додумывай размеры.",
@@ -67,9 +68,11 @@ export function createApp(provider = defaultProvider()) {
       }
       return;
     }
+    if (path === "/api/marketplace/product") return readMarketplaceProduct(request, response, () => reply(404, {}));
     if (request.method === "GET" && path === "/api/ai/schemas") return reply(200, schemas);
     if (request.method === "GET" && path === "/api/ai/status") {
-      return reply(200, { configured: Boolean(process.env.FORMA_AI_API_KEY && process.env.FORMA_AI_TEXT_MODEL) });
+      const textModel = process.env.FORMA_AI_API_KEY ? resolveTextModel() : undefined;
+      return reply(200, { configured: Boolean(textModel), textModel: textModel || null });
     }
     const mode = path?.startsWith("/api/ai/") && path.slice(8);
     if (!mode || !Object.hasOwn(schemas, mode)) return reply(404, { error: "Страница не найдена." });

@@ -13,7 +13,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { ProductPhoto } from "./ProductView";
 import { Num } from "./Sidebar";
-import { money, type Item, type Project } from "./model";
+import { money, priceLabel, type Item, type Project } from "./model";
 import { rotateOnPlan } from "./geometry/rotateOnPlan";
 type Props = {
   p: Project;
@@ -34,6 +34,7 @@ export default function Estimate({
   const [rotationWarning, setRotationWarning] = useState("");
   const [edit, setEdit] = useState(false),
     total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0),
+    hasMissingPrices = p.items.some((item) => !item.owned && item.priceMissing),
     percent = Math.round((total / p.budget) * 100),
     over = total > p.budget,
     i = p.items.find((a) => a.id === selected);
@@ -71,7 +72,7 @@ export default function Estimate({
         </div>
         <div className={"budgetstatus " + (over ? "danger" : "")}>
           {over ? <TriangleAlert /> : <Check />}
-          {over ? "Перерасход" : "В рамках бюджета"}
+          {over ? "Перерасход" : hasMissingPrices ? "Учтены только известные цены" : "В рамках бюджета"}
           <b>{percent}%</b>
         </div>
         <div className="balance">
@@ -110,7 +111,7 @@ export default function Estimate({
                       <strong>{a.name}</strong>
                       <small>{a.owned ? "Собственный предмет" : a.shop}</small>
                     </span>
-                    <b>{money(a.owned ? 0 : a.price)}</b>
+                    <b>{priceLabel(a)}</b>
                   </button>
                   {p.tender &&
                     !a.owned &&
@@ -169,11 +170,15 @@ export default function Estimate({
                 <span style={{ fontSize: 12, color: "var(--muted, #63695d)" }}>Габариты (фиксированы):</span>
                 <span style={{ fontSize: 13, fontWeight: 600 }}>{i.w} × {i.d} × {i.h} см</span>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 12, color: "var(--muted, #63695d)" }}>Фиксированная цена:</span>
-                <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink, #253b24)" }}>{money(i.price)}</span>
-              </div>
-              <small style={{ fontSize: 11, color: "var(--muted, #7a8275)" }}>🔒 Каталог {i.shop || "Ozon / Hoff"} · точная цена и размеры поставщика</small>
+              {i.priceMissing ? (
+                <Num label="Указать цену, ₽" value={i.price} onChange={(price) => change(i.id, { price, priceMissing: false })} />
+              ) : (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: 12, color: "var(--muted, #63695d)" }}>Цена:</span>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink, #253b24)" }}>{priceLabel(i)}</span>
+                </div>
+              )}
+              <small style={{ fontSize: 11, color: "var(--muted, #7a8275)" }}>🔒 Каталог {i.shop || "Ozon / Hoff"}</small>
             </div>
           ) : (
             <div className="triple">

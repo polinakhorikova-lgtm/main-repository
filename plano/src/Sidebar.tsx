@@ -20,9 +20,11 @@ import {
 } from "lucide-react";
 import { ProductPhoto } from "./ProductView";
 import { BrandMark } from "./Brand";
+import { makeMarketplaceProduct, marketplaceLink } from "./marketplaceProduct";
 import {
   catalog,
   money,
+  priceLabel,
   makeItem,
   type Project,
   type Product,
@@ -86,12 +88,14 @@ export default function Sidebar({
   p,
   patch,
   add,
+  importProduct,
   notify,
   checks,
 }: {
   p: Project;
   patch: (u: Partial<Project>) => void;
-  add: (i: Product) => void;
+  add: (i: Product) => boolean;
+  importProduct: (i: Product) => void;
   notify: (s: string) => void;
   checks?: string;
 }) {
@@ -109,6 +113,8 @@ export default function Sidebar({
   const [recording, setRecording] = useState(false);
   const [askingAi, setAskingAi] = useState(false);
   const aiInFlight = useRef(false);
+  const activeProject = useRef(p);
+  useEffect(() => { activeProject.current = p; }, [p]);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -128,12 +134,15 @@ export default function Sidebar({
     }
   }, [messages]);
 
-  const shown = (suggest || catalog).filter(
+  const visibleProducts = [...(p.importedProducts ?? []), ...(suggest || catalog)];
+  const shown = visibleProducts.filter((item, index) =>
+    visibleProducts.findIndex((candidate) => candidate.url === item.url && (item.imported || candidate.name === item.name)) === index,
+  ).filter(
     (i) =>
       (!mat || i.material === mat) &&
       (!type || i.type === type) &&
       i.name.toLowerCase().includes(query.toLowerCase()) &&
-      (!filters || i.price <= p.budget),
+      (!filters || (!i.priceMissing && i.price <= p.budget)),
   );
 
   function handleVoiceRecord() {
@@ -179,6 +188,58 @@ export default function Sidebar({
 
     setMessages((prev) => [...prev, userMsg]);
     setAiPrompt("");
+
+    const link = marketplaceLink(text);
+    if (link) {
+      const reply = (message: string, product?: Product, autoAdded = false) => {
+        setMessages((previous) => [...previous, {
+          id: crypto.randomUUID(), sender: "ai", text: message, time: now,
+          ...(product ? { products: [product], autoAdded } : {}),
+        }]);
+      };
+      if (!("url" in link)) {
+        reply(`Вставьте полную ссылку на карточку товара ${link.store}.`);
+        return;
+      }
+
+      aiInFlight.current = true;
+      setAskingAi(true);
+      let product: Product | undefined;
+      try {
+        const response = await fetch(`/api/marketplace/product?url=${encodeURIComponent(link.url)}`, { signal: AbortSignal.timeout(4500) });
+        const metadata = response.ok ? await response.json() : {};
+        product = makeMarketplaceProduct(link, text, metadata);
+      } catch {
+        product = makeMarketplaceProduct(link, text);
+      } finally {
+        aiInFlight.current = false;
+        setAskingAi(false);
+      }
+      if (!product) {
+        reply("Не хватает типа мебели или габаритов. Отправьте ту же ссылку вместе с названием и размерами (ширина × глубина × высота в см).");
+        return;
+      }
+      importProduct(product);
+      if (link.store === "Hoff") {
+        reply(`В каталог добавлено: «${product.name}». Чтобы разместить товар в комнате, нажмите «Добавить на план».`, product);
+        return;
+      }
+      const room = activeProject.current;
+      if ((p.selectedRoomId ?? p.name) !== (room.selectedRoomId ?? room.name)) {
+        reply("Товар сохранён в каталоге. Его можно добавить на план выбранной комнаты.", product);
+        return;
+      }
+      const fits = product.w <= room.w && product.d <= room.d;
+      const fitsRotated = product.d <= room.w && product.w <= room.d;
+      if (product.h > room.h || (!fits && !fitsRotated)) {
+        reply(`Товар сохранён в каталоге. Размеры ${product.w} × ${product.d} × ${product.h} см превышают размеры выбранной комнаты.`, product);
+        return;
+      }
+
+      add(product);
+      reply(product.priceMissing ? "Товар сохранён в каталоге и добавлен на план. Цену можно указать в инспекторе объекта." : "Товар Ozon сохранён в каталоге и добавлен на план.", product, true);
+      return;
+    }
 
     if (rawInput === undefined) {
       aiInFlight.current = true;
@@ -641,22 +702,21 @@ export default function Sidebar({
                         <div className="ai-msg-card-info">
                           <span className="ai-msg-card-name">{prod.name}</span>
                           <span className="ai-msg-card-meta">
-                            {prod.w}×{prod.d}×{prod.h} см · {money(prod.price)} ·{" "}
+                            {prod.w}×{prod.d}×{prod.h} см · {priceLabel(prod)} ·{" "}
                             <b>{prod.shop}</b>
                           </span>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
                           <span className="ai-msg-badge">
-                            <Check size={11} /> На плане
+                            <Check size={11} /> {prod.imported && !p.items.some((item) => item.url === prod.url) ? "В каталоге" : "На плане"}
                           </span>
                           <button
                             type="button"
                             className="plain"
                             style={{ fontSize: 11, padding: "2px 6px", color: "var(--success-ink, #2e6438)" }}
-                            title="Добавить ещё один экземпляр на план"
+                            title={prod.imported && !p.items.some((item) => item.url === prod.url) ? "Добавить на план" : "Добавить ещё один экземпляр на план"}
                             onClick={() => {
-                              add(prod);
-                              notify(`Добавлен ещё один: ${prod.name}`);
+                              if (add(prod) && !prod.imported) notify(`Добавлен ещё один: ${prod.name}`);
                             }}
                           >
                             <Plus size={13} />
@@ -720,7 +780,7 @@ export default function Sidebar({
                 type="button"
                 className="pill"
                 onClick={() =>
-                  handleAiSubmit("https://www.ozon.ru/product/divan-uglovoy-minimal-9823412/")
+                  setAiPrompt("https://www.ozon.ru/product/")
                 }
               >
                 🔗 Ссылка Ozon
@@ -967,16 +1027,15 @@ export default function Sidebar({
                       </span>
                     )}
                   </div>
-                  <small>{i.material} · {i.shop}</small>
+                  <small>{[i.furnitureType, i.material, i.shop].filter(Boolean).join(" · ")}</small>
                   {i.type === "Б/у" && (
                     <small className="used">Проверить наличие · б/у</small>
                   )}
                   <div className="price">
-                    <b>{money(i.price)}</b>
+                    <b>{priceLabel(i)}</b>
                     {(() => {
-                      const count = p.items.filter(
-                        (it) => it.name === i.name,
-                      ).length;
+                      const sameProduct = (item: Item) => i.imported ? item.url === i.url : item.name === i.name;
+                      const count = p.items.filter(sameProduct).length;
                       if (count > 0) {
                         return (
                           <div className="price-actions">
@@ -987,9 +1046,7 @@ export default function Sidebar({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 const items = [...p.items];
-                                const idx = items
-                                  .map((it) => it.name)
-                                  .lastIndexOf(i.name);
+                                const idx = items.map(sameProduct).lastIndexOf(true);
                                 if (idx !== -1) {
                                   items.splice(idx, 1);
                                   patch({ items });
@@ -1054,10 +1111,10 @@ export default function Sidebar({
             )}
 
             <p>
-              <b>Габариты:</b> {detail.w} × {detail.d} × {detail.h} см · {detail.material}
+              <b>Габариты:</b> {detail.w} × {detail.d} × {detail.h} см{detail.material && ` · ${detail.material}`}
             </p>
             <p>
-              <b>Стоимость:</b> {money(detail.price)}
+              <b>Стоимость:</b> {priceLabel(detail)}
             </p>
             <p>
               <b>Поставщик:</b> {detail.shop} ({detail.type})
