@@ -601,7 +601,7 @@ h3 {
 }
 .board.board--3d {
   background-color: #dcd9d0 !important;
-  background-image: url("./brick-wallpaper.webp") !important;
+  background-image: url("./brick-wallpaper.webp?inline") !important;
   background-position: center top !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;

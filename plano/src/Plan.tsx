@@ -235,7 +235,7 @@ export default function Plan({
   const rollRadians = (roll * Math.PI) / 180;
   const grid = Math.max(20, Math.ceil(Math.max(w, d) / 40 / 10) * 10);
   const tallest = Math.max(0, ...p.items.map((i) => i.h));
-  const largestRise = demoRise(Math.max(tallest, 240), tilt);
+  const largestRise = demoRise(preview ? tallest : Math.max(tallest, 240), tilt);
   const diameter = Math.hypot(w, d) + 2 * pad;
 
   useEffect(() => {
@@ -484,7 +484,7 @@ export default function Plan({
       </defs>
 
       {iso ? (
-        <HomeRoomFloor w={w} d={d} angle={angle} tilt={tilt} />
+        <HomeRoomFloor w={w} d={d} angle={angle} tilt={tilt} showWalls={!preview} />
       ) : (
         <rect
           x="-3"
@@ -580,7 +580,7 @@ export default function Plan({
                 </g>
               )}
 
-              {(active || problems[i.id]) && (
+              {!preview && (active || problems[i.id]) && (
                 <rect
                   x="-2"
                   y="-2"
@@ -593,7 +593,7 @@ export default function Plan({
                 />
               )}
 
-              <g transform={`translate(${s.w / 2} ${s.d / 2})`}>
+              {!preview && <g transform={`translate(${s.w / 2} ${s.d / 2})`}>
                 <circle r="10" fill="#fcfbf4" stroke="#929b8d" />
                 <text
                   textAnchor="middle"
@@ -604,7 +604,7 @@ export default function Plan({
                 >
                   {String(j + 1).padStart(2, "0")}
                 </text>
-              </g>
+              </g>}
 
               {active && !i.locked && !comment && (
                 <>
@@ -612,7 +612,8 @@ export default function Plan({
                     transform={`translate(${s.w + 2} -2)`}
                     onPointerDown={(e) => {
                       e.stopPropagation();
-                      rotateItem(i);
+                      if (preview) change(i.id, { angle: (i.angle + 90) % 360 });
+                      else rotateItem(i);
                     }}
                     style={{ cursor: "pointer" }}
                   >

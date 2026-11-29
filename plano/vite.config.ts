@@ -9,7 +9,7 @@ function standaloneHtml(): Plugin {
     generateBundle(_, bundle) {
       const html = bundle["index.html"];
       if (html?.type !== "asset") return;
-      let page = String(html.source);
+      let page = String(html.source).replace(/\r+\n/g, "\n");
       for (const [file, entry] of Object.entries(bundle)) {
         if (entry.type === "chunk" && entry.isEntry) {
           page = page.replace(

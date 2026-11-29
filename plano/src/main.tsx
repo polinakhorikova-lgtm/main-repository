@@ -26,7 +26,6 @@ import {
 } from "lucide-react";
 import Sidebar from "./Sidebar";
 import ProjectSync, { type ProjectConnection } from './ProjectSync';
-import { DEFAULT_DETECTED_ROOMS } from "./planBlueprint";
 import Plan from "./Plan";
 import Estimate from "./Estimate";
 import {
@@ -45,7 +44,7 @@ import {
   type DetectedRoom,
 } from "./model";
 import "./style.css";
-import Showroom from "./Showroom";
+import HomePage from "./HomePage";
 import "./atelier.css";
 const sampleKey = "forma-sample-v1";
 const banner: React.CSSProperties = {
@@ -68,9 +67,21 @@ const copyBanner: React.CSSProperties = {
   color: "#34506b",
 };
 function App() {
-  const [storefront, showStorefront] = useState(
-    () => !location.hash.startsWith("#plan="),
-  );
+  const [hash, setHash] = useState(() => location.hash);
+  const isPlanner = hash === "#planner" || hash.startsWith("#plan=");
+  useEffect(() => {
+    function navigate() {
+      const next = location.hash;
+      setHash(next);
+      if (next !== "#about") window.scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
+  return isPlanner ? <Planner key={hash.startsWith("#plan=") ? hash : "#planner"} /> : <HomePage />;
+}
+
+function Planner() {
   const [boot] = useState(() => {
       const shared = readShared();
       const saved = stored();
@@ -117,7 +128,7 @@ function App() {
   useEffect(() => {
     if (!location.hash.startsWith("#plan=")) return;
     if (copy === "shared" && !kept) return;
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(null, "", location.pathname + location.search + "#planner");
   }, [copy, kept]);
   useEffect(() => {
     if (copy !== "shared" || kept) return;
@@ -385,42 +396,11 @@ function App() {
     ...p.items.map((item) => item.name + ": " + (problems[item.id] || "проверки планировщика не выявили препятствий.")),
     "Планировщик проверяет дверь комнаты. Зона открывания створок шкафа неизвестна.",
   ].join("\n").slice(0, 12000);
-    if (storefront)
-      return (
-        <Showroom
-        roomWidth={p.w}
-          add={add}
-          plan={() => {
-            showStorefront(false);
-            setTab("План");
-            window.scrollTo(0, 0);
-          }}
-          uploadPlan={(file?: File) => {
-            showStorefront(false);
-            setTab("План");
-            window.scrollTo(0, 0);
-            if (file) {
-              const reader = new FileReader();
-              reader.onload = () => {
-                const dataUrl = reader.result as string;
-                patch({
-                  planImage: dataUrl,
-                  planImageOpacity: 0.65,
-                  source: "План застройщика",
-                  rooms: p.rooms && p.rooms.length > 0 ? p.rooms : DEFAULT_DETECTED_ROOMS,
-                });
-                notify("✓ Чертёж застройщика загружен · 6 зон квартиры");
-              };
-              reader.readAsDataURL(file);
-            }
-          }}
-        />
-      );
   return (
     <>
       <header>
-        <button className="sf-brand" onClick={()=>showStorefront(true)} aria-label="Перейти на главную"><span>ф</span>форма.</button>
-        <button className="to-shop" onClick={() => showStorefront(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+        <button className="sf-brand" onClick={() => { location.hash = ""; }} aria-label="Перейти на главную"><span>ф</span>форма.</button>
+        <button className="to-shop" onClick={() => { location.hash = ""; }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
           <House size={14} /> На главную
         </button>
 
@@ -442,8 +422,8 @@ function App() {
           <button
             type="button"
             className="breadcrumb-link"
-            onClick={() => showStorefront(true)}
-            title="Перейти на главную витрину"
+            onClick={() => { location.hash = ""; }}
+            title="Перейти на главную"
           >
             <House size={14} /> Главная
           </button>
