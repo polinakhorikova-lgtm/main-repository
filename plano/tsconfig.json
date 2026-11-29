@@ -17,6 +17,8 @@
     "src/FitStage.tsx",
     "src/Plan.tsx",
     "src/ProductView.tsx",
+    "src/DeveloperPlanModal.tsx",
+    "src/Brand.tsx",
     "src/Showroom.tsx",
     "src/Sidebar.tsx",
     "src/Volume.tsx"

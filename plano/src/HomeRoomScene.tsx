@@ -67,6 +67,12 @@ function prism(view: Projection, upper: Outline, base: number, top: number, fini
 
 export function HomeRoomFloor({ w, d, ...camera }: Camera & { w: number; d: number }) {
   const view = projector(camera);
+  const wallH = 220;
+  const windowW = Math.min(180, Math.max(80, w * 0.38));
+  const windowStartX = Math.max(20, w * 0.45);
+  const doorW = Math.min(86, Math.max(60, d * 0.28));
+  const doorStartY = Math.max(20, d - doorW - 20);
+
   return (
     <g pointerEvents="none">
       <defs>
@@ -91,10 +97,139 @@ export function HomeRoomFloor({ w, d, ...camera }: Camera & { w: number; d: numb
         <filter id="demo-floor-shadow" x="-.2" y="-.3" width="1.4" height="1.6">
           <feGaussianBlur stdDeviation="11" />
         </filter>
+        <linearGradient id="wall-back-gradient" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#f3f0e8" />
+          <stop offset="85%" stopColor="#e5e0d4" />
+          <stop offset="100%" stopColor="#d3ccc0" />
+        </linearGradient>
+        <linearGradient id="wall-left-gradient" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#d7d2c6" />
+          <stop offset="100%" stopColor="#e2ded4" />
+        </linearGradient>
+        <linearGradient id="sunbeam-soft" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.25" />
+          <stop offset="50%" stopColor="#fff9e6" stopOpacity="0.10" />
+          <stop offset="100%" stopColor="#fff9e6" stopOpacity="0" />
+        </linearGradient>
       </defs>
+
+      {/* 3D Задняя стена комнаты (Back wall) */}
+      <polygon
+        points={view.points([[0, 0, 0], [w, 0, 0], [w, 0, wallH], [0, 0, wallH]])}
+        fill="url(#wall-back-gradient)"
+        stroke="#c4bdae"
+        strokeWidth=".7"
+      />
+
+      {/* 3D Левая стена комнаты (Left wall) */}
+      <polygon
+        points={view.points([[0, d, 0], [0, 0, 0], [0, 0, wallH], [0, d, wallH]])}
+        fill="url(#wall-left-gradient)"
+        stroke="#bab3a3"
+        strokeWidth=".7"
+      />
+
+      {/* Угловая тень на стыке двух стен */}
+      <polyline
+        points={view.points([[0, 0, 0], [0, 0, wallH]])}
+        stroke="#8b8273"
+        strokeWidth="2.5"
+        opacity="0.3"
+      />
+
+      {/* Окно на задней стене */}
+      <polygon
+        points={view.points([
+          [windowStartX, 0, 85],
+          [windowStartX + windowW, 0, 85],
+          [windowStartX + windowW, 0, 205],
+          [windowStartX, 0, 205],
+        ])}
+        fill="#eef7fc"
+        stroke="#758897"
+        strokeWidth="1.5"
+      />
+      <polyline
+        points={view.points([
+          [windowStartX + windowW / 2, 0, 85],
+          [windowStartX + windowW / 2, 0, 205],
+        ])}
+        stroke="#758897"
+        strokeWidth="1.2"
+      />
+      <polyline
+        points={view.points([
+          [windowStartX, 0, 145],
+          [windowStartX + windowW, 0, 145],
+        ])}
+        stroke="#758897"
+        strokeWidth="1.2"
+      />
+      {/* Подоконник */}
+      <polygon
+        points={view.points([
+          [windowStartX - 4, 0, 83],
+          [windowStartX + windowW + 4, 0, 83],
+          [windowStartX + windowW + 4, 5, 85],
+          [windowStartX - 4, 5, 85],
+        ])}
+        fill="#ffffff"
+        stroke="#9eb0be"
+        strokeWidth=".8"
+      />
+
+      {/* Дверной проём на левой стене */}
+      <polygon
+        points={view.points([
+          [0, doorStartY, 0],
+          [0, doorStartY + doorW, 0],
+          [0, doorStartY + doorW, 205],
+          [0, doorStartY, 205],
+        ])}
+        fill="#26221d"
+        stroke="#5e5144"
+        strokeWidth="1"
+        opacity="0.85"
+      />
+
+      {/* Плинтус вдоль стен (Skirting board) */}
+      <polygon
+        points={view.points([[0, 0, 0], [w, 0, 0], [w, 0, 8], [0, 0, 8]])}
+        fill="#b38a60"
+        stroke="#805d3b"
+        strokeWidth=".5"
+      />
+      <polygon
+        points={view.points([[0, d, 0], [0, 0, 0], [0, 0, 8], [0, d, 8]])}
+        fill="#9c754f"
+        stroke="#6d4d2e"
+        strokeWidth=".5"
+      />
+
+      {/* Мягкая тень от стен на полу */}
+      <polygon
+        points={view.points([[0, 0, 0], [w, 0, 0], [w, 16, 0], [16, 16, 0], [16, d, 0], [0, d, 0]])}
+        fill="#000000"
+        opacity="0.08"
+      />
+
+      {/* Тень под полом комнаты */}
       <rect x="-4" y="1" width={w + 8} height={d + 8} rx="4" fill="#3e3426" opacity=".27"
         transform={`translate(${view.across * 17} ${view.along * 17})`} filter="url(#demo-floor-shadow)" />
+
+      {/* Основной дубовый паркетный пол с деревянным торцом */}
       {prism(view, rounded(0, 0, w, d), -10, 0, { ...oak, top: "url(#demo-parquet)" })}
+
+      {/* Мягкий луч солнечного света из окна на паркете */}
+      <polygon
+        points={view.points([
+          [windowStartX + 10, 0, 0],
+          [windowStartX + windowW - 10, 0, 0],
+          [windowStartX + windowW + 50, d * 0.7, 0],
+          [windowStartX - 15, d * 0.7, 0],
+        ])}
+        fill="url(#sunbeam-soft)"
+      />
     </g>
   );
 }

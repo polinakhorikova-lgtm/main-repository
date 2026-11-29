@@ -1,0 +1,42 @@
+[
+  {
+    "version": ".",
+    "sha256": "34efa90f5922c9cb00d6491271b8f718bf87f696e5d266018018b4f1d26ed623",
+    "checks": [
+      "project and plan opened, initial items 3",
+      "product added, estimate Кресло «Терра» Авито 16 700 ₽",
+      "CSV downloaded and includes Terra",
+      "reload restores item count and estimate"
+    ],
+    "errors": [],
+    "blankNameAccepted": true,
+    "measureStatus": "Ручной ввод · Проверено",
+    "status": "PASS"
+  },
+  {
+    "version": "mobile-studio",
+    "sha256": "a503f52c67dc0af8d8e9f6cea8db1f4d1282a6231e915066b994c07d9d5ac566",
+    "checks": [
+      "project and plan opened, initial items 3",
+      "product added, estimate Кресло «Терра» Авито 16 700 ₽",
+      "CSV downloaded and includes Terra",
+      "reload restores item count and estimate"
+    ],
+    "errors": [],
+    "status": "PASS"
+  },
+  {
+    "version": "restore-six",
+    "sha256": "a64a3fdb8154ff083fc28c41bc61a32db04b87ad3ca796905a3169bd2d651839",
+    "checks": [
+      "project and plan opened, initial items 3",
+      "product added, estimate Кресло «Терра» Авито 16 700 ₽",
+      "CSV downloaded and includes Terra",
+      "reload restores item count and estimate"
+    ],
+    "errors": [],
+    "blankNameAccepted": true,
+    "measureStatus": "Ручной ввод · Проверено",
+    "status": "PASS"
+  }
+]

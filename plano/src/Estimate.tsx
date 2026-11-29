@@ -14,6 +14,7 @@ import { useState } from "react";
 import { ProductPhoto } from "./ProductView";
 import { Num } from "./Sidebar";
 import { money, type Item, type Project } from "./model";
+import { rotateOnPlan } from "./geometry/rotateOnPlan";
 type Props = {
   p: Project;
   selected: string;
@@ -28,6 +29,7 @@ export default function Estimate({
   patch,
   change,
 }: Props) {
+  const [rotationWarning, setRotationWarning] = useState("");
   const [edit, setEdit] = useState(false),
     total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0),
     percent = Math.round((total / p.budget) * 100),
@@ -158,25 +160,28 @@ export default function Estimate({
             Инспектор объекта
           </h2>
           <h3>{i.name}</h3>
-          {!i.owned&&<p className="fixed-spec">Габариты товара · {i.w} × {i.d} × {i.h} см</p>}
-          <div className="triple">
-            {(["w", "d", "price"] as const).map((k, j) => (
-              <label key={k} className="field">
-                {["Ш, см", "Г, см", "Цена, ₽"][j]}
-                <input
-                  disabled={k === "price" ? i.owned : !i.owned || i.locked}
-                  type="number"
-                  min={k === "price" ? 0 : 1}
-                  value={i[k]}
-                  onChange={(e) => {
-                    const n = e.target.valueAsNumber;
-                    if (Number.isFinite(n) && n >= (k === "price" ? 0 : 1))
-                      change(i.id, { [k]: n });
-                  }}
-                />
+          {!i.owned ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "8px 0 12px", background: "#f8f7f0", padding: "10px 12px", borderRadius: 8, border: "1px solid #e5e0cf" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: 12, color: "#63695d" }}>Габариты (фиксированы):</span>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>{i.w} × {i.d} × {i.h} см</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: 12, color: "#63695d" }}>Фиксированная цена:</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: "#253b24" }}>{money(i.price)}</span>
+              </div>
+              <small style={{ fontSize: 11, color: "#7a8275" }}>🔒 Каталог {i.shop || "Ozon / Hoff"} · точная цена и размеры поставщика</small>
+            </div>
+          ) : (
+            <div className="triple">
+              <Num label="Ш, см" value={i.w} min={10} max={2000} onChange={(w) => change(i.id, { w })} />
+              <Num label="Г, см" value={i.d} min={10} max={2000} onChange={(d) => change(i.id, { d })} />
+              <label className="field">
+                Цена, ₽
+                <input disabled value="0 ₽ (Имеющаяся)" />
               </label>
-            ))}
-          </div>
+            </div>
+          )}
           <label className="field">
             Источник данных
             <input
@@ -184,11 +189,16 @@ export default function Estimate({
               onChange={(e) => change(i.id, { source: e.target.value })}
             />
           </label>
+          <p role="status" aria-live="polite">{rotationWarning}</p>
           <div className="actions small">
             <button
               disabled={i.locked}
               title="Повернуть"
-              onClick={() => change(i.id, { angle: (i.angle + 90) % 360 })}
+              onClick={() => {
+                const next = rotateOnPlan(i, p);
+                setRotationWarning(next ? "" : "Для поворота не хватает места в комнате");
+                if (next) change(i.id, next);
+              }}
             >
               <RotateCw />
               90°

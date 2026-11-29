@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node server/index.mjs",
+    "test": "node --test \"server/*.test.*\" \"src/**/*.test.*\""
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

@@ -59,9 +59,11 @@ function read<T>(key: string, value: T): T {
 }
 export default function Showroom({
   plan,
+  uploadPlan,
   add, roomWidth,
 }: {
   roomWidth:number; plan: () => void;
+  uploadPlan?: (file?: File) => void;
   add: (p: Product) => void;
 }) {
   const [page, setPage] = useState<"home" | "favorites" | "details" | "fit">(

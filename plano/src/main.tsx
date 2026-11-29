@@ -3,9 +3,10 @@ import { createRoot } from "react-dom/client";
 import {
   Box,
   ChevronDown,
+  ChevronRight,
   HardDrive,
-  Plus,
   Download,
+  FolderClosed,
   Link2,
   Printer,
   Ruler,
@@ -17,55 +18,81 @@ import {
   MessageSquare,
   ListTree,
   LayoutDashboard,
+  Info,
+  House,
+  FileSpreadsheet,
+  FileText,
+  Image,
 } from "lucide-react";
 import Sidebar from "./Sidebar";
+import AiPanel from './AiPanel';
+import ProjectSync, { type ProjectConnection } from './ProjectSync';
+import DeveloperPlanModal from "./DeveloperPlanModal";
 import Plan from "./Plan";
 import Estimate from "./Estimate";
 import {
   csv,
+  demo,
   issues,
   key,
-  load,
   makeItem,
-  keepInRoom,
-  homepageDemo,
-  minimumRoomSide,
-  roomSize,
-  size,
   money,
+  readShared,
+  stored,
   type Project,
   type Product,
   type Item,
+  type Kind,
+  type DetectedRoom,
 } from "./model";
 import "./style.css";
-import "./showroom.css";
-import Brand from "./Brand";
+import Showroom from "./Showroom";
 import "./atelier.css";
-
-function ChalkLettering({ children }: { children: string }) {
-  return (
-    <>
-      <span className="sr-only">{children}</span>
-      <span aria-hidden="true">
-        {children.split(" ").map((word, index) => (
-          <React.Fragment key={index}>
-            {index > 0 && " "}
-            <span className="chalk-word">
-              {Array.from(word, (letter, letterIndex) => <span key={letterIndex}>{letter}</span>)}
-            </span>
-          </React.Fragment>
-        ))}
-      </span>
-    </>
-  );
-}
-
+const sampleKey = "forma-sample-v1";
+const banner: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 7,
+  flexWrap: "wrap",
+  margin: "0 0 12px",
+  padding: "8px 10px",
+  border: "1px solid #e0d7bf",
+  borderRadius: 6,
+  background: "#fdf8ea",
+  color: "#6b5a2e",
+  fontSize: 12,
+};
+const copyBanner: React.CSSProperties = {
+  ...banner,
+  borderColor: "#cfd9e6",
+  background: "#f3f7fb",
+  color: "#34506b",
+};
 function App() {
-  const [editor, setEditor] = useState(
-    () => location.hash === "#planner" || location.hash.startsWith("#plan="),
+  const [showAi, setShowAi] = useState(false);
+  const [showPlanUpload, setShowPlanUpload] = useState(false);
+  const [pendingPlanFile, setPendingPlanFile] = useState<File | undefined>();
+  const [storefront, showStorefront] = useState(
+    () => !location.hash.startsWith("#plan="),
   );
-  const [p, setP] = useState(load),
-    [sample, setSample] = useState(homepageDemo),
+  const [boot] = useState(() => {
+      const shared = readShared();
+      const saved = stored();
+      return {
+        shared: shared.project,
+        broken: shared.broken,
+        saved,
+        sample:
+          !shared.project &&
+          (!saved || Boolean(localStorage.getItem(sampleKey))),
+      };
+    }),
+    [p, setP] = useState<Project>(() => boot.shared ?? boot.saved ?? demo()),
+    [sample, setSample] = useState(boot.sample),
+    [copy, setCopy] = useState<"shared" | "broken" | null>(
+      boot.shared ? "shared" : boot.broken ? "broken" : null,
+    ),
+    [kept, setKept] = useState(false),
     [sel, select] = useState(""),
     [comment, setComment] = useState(false),
     [share, setShare] = useState(false),
@@ -73,147 +100,38 @@ function App() {
     [note, setNote] = useState<{ x: number; y: number } | null>(null),
     [msg, notify] = useState(""),
     [saved, setSaved] = useState(true),
+    [serverProject, setServerProject] = useState<ProjectConnection>(),
     [tab, setTab] = useState("План");
   useEffect(() => {
+    if (copy === "shared" && !kept) return;
     try {
+      if (serverProject) {
+        localStorage.setItem(serverProject.target.key, JSON.stringify({ revision: serverProject.revision, project: p }));
+        setSaved(true);
+        return;
+      }
       localStorage.setItem(key, JSON.stringify(p));
+      if (sample) localStorage.setItem(sampleKey, "1");
+      else localStorage.removeItem(sampleKey);
       setSaved(true);
-      if (location.hash.startsWith("#plan="))
-        history.replaceState(null, "", location.pathname + location.search + "#planner");
     } catch {
       setSaved(false);
     }
-  }, [p]);
+  }, [p, sample, copy, kept, serverProject]);
   useEffect(() => {
-    function updateView() {
-      setEditor(location.hash === "#planner");
-      select("");
-      if (location.hash !== "#about") window.scrollTo(0, 0);
-    }
-    window.addEventListener("hashchange", updateView);
-    return () => window.removeEventListener("hashchange", updateView);
-  }, []);
+    if (!location.hash.startsWith("#plan=")) return;
+    if (copy === "shared" && !kept) return;
+    history.replaceState(null, "", location.pathname + location.search);
+  }, [copy, kept]);
   useEffect(() => {
-    if (editor) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    let lastFrame = 0;
-    let position = window.scrollY;
-    let target = position;
-    let velocity = 0;
-    let swipe: {
-      x: number;
-      y: number;
-      start: number;
-      lastY: number;
-      lastTime: number;
-      speed: number;
-      direction?: "vertical" | "horizontal";
-    } | null = null;
-
-    function scrollLimit() {
-      const root = document.scrollingElement;
-      return root ? Math.max(0, root.scrollHeight - root.clientHeight) : 0;
-    }
-
-    function glide(time: number) {
-      const elapsed = Math.max(0, Math.min(50, time - lastFrame));
-      lastFrame = time;
-      const distance = target - position;
-      if (Math.abs(distance) < 0.7 && Math.abs(velocity) < 0.03) {
-        window.scrollTo({ top: target, behavior: "instant" });
-        frame = 0;
-        return;
-      }
-      // A critically damped spring starts and settles without a sudden jump.
-      const spring = 0.014;
-      const decay = Math.exp(-elapsed * spring);
-      const impulse = velocity - spring * distance;
-      position = target + (-distance + elapsed * impulse) * decay;
-      velocity = (velocity - elapsed * spring * impulse) * decay;
-      window.scrollTo({ top: position, behavior: "instant" });
-      frame = requestAnimationFrame(glide);
-    }
-
-    function stopGlide() {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      velocity = 0;
-    }
-
-    function glideTo(next: number) {
-      target = Math.max(0, Math.min(scrollLimit(), next));
-      if (frame || Math.abs(target - window.scrollY) < 0.7) return;
-      position = window.scrollY;
-      velocity = 0;
-      lastFrame = performance.now();
-      frame = requestAnimationFrame(glide);
-    }
-
-    function onWheel(event: WheelEvent) {
-      if (motion.matches || !event.cancelable || event.ctrlKey || event.metaKey || event.shiftKey ||
-        Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
-      if (!scrollLimit()) return;
-      event.preventDefault();
-      glideTo((frame ? target : window.scrollY) + event.deltaY * unit);
-    }
-
-    function startSwipe(event: TouchEvent) {
-      swipe = null;
-      if (motion.matches || event.touches.length !== 1 ||
-        (event.target instanceof Element && event.target.closest("a, button, .plan-piece, .plan-dimension"))) return;
-      stopGlide();
-      const touch = event.touches[0];
-      swipe = { x: touch.clientX, y: touch.clientY, start: window.scrollY, lastY: touch.clientY, lastTime: performance.now(), speed: 0 };
-    }
-
-    function moveSwipe(event: TouchEvent) {
-      if (!swipe || event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      const dy = swipe.y - touch.clientY;
-      const dx = touch.clientX - swipe.x;
-      if (!swipe.direction && Math.hypot(dx, dy) >= 8) {
-        swipe.direction = Math.abs(dy) > Math.abs(dx) ? "vertical" : "horizontal";
-      }
-      if (swipe.direction !== "vertical") return;
-      if (event.cancelable) event.preventDefault();
-      const now = performance.now();
-      swipe.speed = (swipe.lastY - touch.clientY) / Math.max(8, now - swipe.lastTime);
-      swipe.lastY = touch.clientY;
-      swipe.lastTime = now;
-      glideTo(swipe.start + dy);
-    }
-
-    function finishSwipe(event: TouchEvent) {
-      if (event.type === "touchend" && swipe?.direction === "vertical" && performance.now() - swipe.lastTime < 95) {
-        glideTo(target + Math.max(-210, Math.min(210, swipe.speed * 110)));
-      }
-      swipe = null;
-    }
-
-    window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("touchstart", startSwipe, { passive: true });
-    window.addEventListener("touchmove", moveSwipe, { passive: false });
-    window.addEventListener("touchend", finishSwipe, { passive: true });
-    window.addEventListener("touchcancel", finishSwipe, { passive: true });
-    window.addEventListener("pointerdown", stopGlide);
-    window.addEventListener("keydown", stopGlide);
-    window.addEventListener("hashchange", stopGlide);
-    motion.addEventListener("change", stopGlide);
-    return () => {
-      stopGlide();
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("touchstart", startSwipe);
-      window.removeEventListener("touchmove", moveSwipe);
-      window.removeEventListener("touchend", finishSwipe);
-      window.removeEventListener("touchcancel", finishSwipe);
-      window.removeEventListener("pointerdown", stopGlide);
-      window.removeEventListener("keydown", stopGlide);
-      window.removeEventListener("hashchange", stopGlide);
-      motion.removeEventListener("change", stopGlide);
+    if (copy !== "shared" || kept) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
     };
-  }, [editor]);
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [copy, kept]);
   useEffect(() => {
     if (!msg) return;
     const timer = setTimeout(() => notify(""), 3200);
@@ -226,44 +144,104 @@ function App() {
         setExp(false);
         setNote(null);
         setComment(false);
+        setShowPlanUpload(false);
       }
     };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
-  const setRoom = editor ? setP : setSample;
-  const patch = (u: Partial<Project>) => setRoom((prev) => {
-      const next = { ...prev, ...u };
-      if (u.w === undefined && u.d === undefined && u.h === undefined) return next;
-      next.w = Math.max(minimumRoomSide(prev, "w"), roomSize(next.w));
-      next.d = Math.max(minimumRoomSide(prev, "d"), roomSize(next.d));
-      next.h = roomSize(next.h);
-      return { ...next, items: next.items.map((item) => keepInRoom(item, next)) };
-    }),
-    change = (id: string, u: Partial<Item>) =>
-      setRoom((prev) => ({
+  const patch = (u: Partial<Project>) => {
+      setSample(false);
+      setP((prev) => ({ ...prev, ...u }));
+    },
+    change = (id: string, u: Partial<Item>) => {
+      setSample(false);
+      setP((prev) => ({
         ...prev,
-        items: prev.items.map((i) => {
-          if (i.id !== id) return i;
-          const next = { ...i, ...u, ...(!i.owned ? { w: i.w, d: i.d, h: i.h } : {}) };
-          const bounds = size(next);
-          if ((bounds.w > prev.w || bounds.d > prev.d) && (u.angle !== undefined || u.w !== undefined || u.d !== undefined)) return i;
-          return keepInRoom(next, prev);
-        }),
+        items: prev.items.map((i) =>
+          i.id === id
+            ? { ...i, ...u, ...(!i.owned ? { w: i.w, d: i.d, h: i.h } : {}) }
+            : i,
+        ),
       }));
+    };
   function add(product: Product) {
-    if (product.w > p.w || product.d > p.d) {
-      notify("Предмет не помещается в комнате");
-      return;
-    }
     const a = makeItem(
       product,
       Math.round((p.w - product.w) / 2),
       Math.round((p.d - product.d) / 2),
     );
-    setP((prev) => ({ ...prev, items: [...prev.items, a] }));
+    patch({ items: [...p.items, a] });
     select(a.id);
+    setTab("План");
+    if (window.matchMedia("(max-width: 800px)").matches)
+      requestAnimationFrame(() =>
+        document.querySelector(".workspace")?.scrollIntoView({ block: "start" }),
+      );
     notify("Добавлено на план · " + a.name);
+  }
+  function saveCopy() {
+    setKept(true);
+    setCopy(null);
+    notify("Копия по ссылке сохранена в этом браузере");
+  }
+  function restoreMine() {
+    const saved = stored();
+    setP(saved ?? demo());
+    setSample(!saved || Boolean(localStorage.getItem(sampleKey)));
+    setCopy(null);
+    setKept(false);
+    select("");
+    notify("Открыт ваш сохранённый проект");
+  }
+  function switchRoom(target: DetectedRoom) {
+    setP((prev) => {
+      const currentId = prev.selectedRoomId || prev.rooms?.find((r) => r.name === (prev.name || "Гостиная"))?.id;
+      const updatedRooms = (prev.rooms || []).map((r) => {
+        if (r.id === currentId || r.name === (prev.name || "Гостиная")) {
+          return { ...r, items: prev.items, pins: prev.pins };
+        }
+        return r;
+      });
+      const targetRoom = updatedRooms.find((r) => r.id === target.id) || target;
+      return {
+        ...prev,
+        name: targetRoom.name,
+        w: targetRoom.w,
+        d: targetRoom.d,
+        h: targetRoom.h || prev.h,
+        selectedRoomId: targetRoom.id,
+        rooms: updatedRooms,
+        items: targetRoom.items || [],
+        pins: targetRoom.pins || [],
+      };
+    });
+    notify(`Переключено на: ${target.name} (${target.w} × ${target.d} см)`);
+  }
+  function deleteRoom(id: string) {
+    if (!p.rooms || p.rooms.length <= 1) return;
+    const remaining = p.rooms.filter((r) => r.id !== id);
+    const deleted = p.rooms.find((r) => r.id === id);
+    if (p.selectedRoomId === id || p.name === deleted?.name) {
+      const nextRoom = remaining[0];
+      setP((prev) => ({
+        ...prev,
+        name: nextRoom.name,
+        w: nextRoom.w,
+        d: nextRoom.d,
+        h: nextRoom.h || prev.h,
+        selectedRoomId: nextRoom.id,
+        rooms: remaining,
+        items: nextRoom.items || [],
+        pins: nextRoom.pins || [],
+      }));
+    } else {
+      setP((prev) => ({
+        ...prev,
+        rooms: remaining,
+      }));
+    }
+    notify(`Комната «${deleted?.name || ""}» удалена`);
   }
   function exportFile(print = false) {
     setExp(false);
@@ -286,7 +264,115 @@ function App() {
       }
     }
     if (print) window.print();
-    else csv(p);
+    else {
+      csv(p, sample);
+      if (sample)
+        notify("Смета примера — замените данные на свои перед закупкой");
+    }
+  }
+
+  function exportExcel() {
+    setExp(false);
+    const total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0);
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Header">
+   <Font ss:Bold="1" ss:Color="#FFFFFF"/>
+   <Interior ss:Color="#2B3629" ss:Pattern="Solid"/>
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+  </Style>
+  <Style ss:ID="Title">
+   <Font ss:Bold="1" ss:Size="14" ss:Color="#1A2018"/>
+  </Style>
+  <Style ss:ID="Total">
+   <Font ss:Bold="1" ss:Color="#1A2018"/>
+   <Interior ss:Color="#EAF0E8" ss:Pattern="Solid"/>
+  </Style>
+  <Style ss:ID="Number">
+   <NumberFormat ss:Format="#,##0\ &quot;₽&quot;"/>
+  </Style>
+ </Styles>
+ <Worksheet ss:Name="Смета мебели">
+  <Table>
+   <Column ss:Width="40"/>
+   <Column ss:Width="190"/>
+   <Column ss:Width="90"/>
+   <Column ss:Width="110"/>
+   <Column ss:Width="90"/>
+   <Column ss:Width="110"/>
+   <Column ss:Width="110"/>
+   <Row>
+    <Cell ss:MergeAcross="6" ss:StyleID="Title"><Data ss:Type="String">Смета комплектации — ${p.name || "Комната"} (${p.w} × ${p.d} см)</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:MergeAcross="6"><Data ss:Type="String">Бюджет: ${p.budget.toLocaleString("ru-RU")} ₽ | Итого к закупке: ${total.toLocaleString("ru-RU")} ₽</Data></Cell>
+   </Row>
+   <Row ss:Index="4" ss:StyleID="Header">
+    <Cell><Data ss:Type="String">№</Data></Cell>
+    <Cell><Data ss:Type="String">Наименование</Data></Cell>
+    <Cell><Data ss:Type="String">Категория</Data></Cell>
+    <Cell><Data ss:Type="String">Габариты (Ш×Г×В), см</Data></Cell>
+    <Cell><Data ss:Type="String">Материал</Data></Cell>
+    <Cell><Data ss:Type="String">Магазин / Источник</Data></Cell>
+    <Cell><Data ss:Type="String">Фиксированная цена</Data></Cell>
+   </Row>
+   ${p.items.map((it, idx) => `
+   <Row>
+    <Cell><Data ss:Type="Number">${idx + 1}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.kind}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.w} × ${it.d} × ${it.h}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.material || "—"}</Data></Cell>
+    <Cell><Data ss:Type="String">${it.owned ? "Имеющаяся мебель" : it.shop || "Ozon / Hoff"}</Data></Cell>
+    <Cell ss:StyleID="Number"><Data ss:Type="Number">${it.owned ? 0 : it.price}</Data></Cell>
+   </Row>`).join("")}
+   <Row ss:StyleID="Total">
+    <Cell ss:MergeAcross="5"><Data ss:Type="String">ИТОГО К ОПЛАТЕ</Data></Cell>
+    <Cell ss:StyleID="Number"><Data ss:Type="Number">${total}</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+</Workbook>`;
+
+    const blob = new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `smeta-${(p.name || "komnata").toLowerCase()}.xls`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    notify("Смета экспортирована в Excel (.xls / .xlsx)");
+  }
+
+  function exportPlanPng() {
+    setExp(false);
+    const svg = document.querySelector(".floorplan") as SVGSVGElement | null;
+    if (!svg) {
+      notify("План комнаты не найден");
+      return;
+    }
+    const svgData = new XMLSerializer().serializeToString(svg);
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const img = new window.Image();
+    canvas.width = 1600;
+    canvas.height = 1200;
+    img.onload = () => {
+      if (!ctx) return;
+      ctx.fillStyle = "#faf9f5";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const a = document.createElement("a");
+      a.download = `plan-${(p.name || "komnata").toLowerCase()}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      notify("План комнаты сохранён как изображение PNG");
+    };
+    img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svgData)));
   }
   const area = ((p.w * p.d) / 10000).toLocaleString("ru-RU", {
       maximumFractionDigits: 2,
@@ -296,84 +382,80 @@ function App() {
       "#plan=" +
       encodeURIComponent(JSON.stringify(p)),
     total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0);
-  const planProps = {
-    p: editor ? p : sample,
-    patch,
-    selected: sel,
-    select,
-    change,
-    problems: editor ? issues(p) : {},
-    comment,
-    setComment,
-    addPin: (x: number, y: number) => setNote({ x, y }),
-  };
-  if (!editor) {
-    return (
-      <div className="sf sf-home-page">
-        <div className="sf-wrap sf-home">
-          <div className="sf-head">
-            <Brand onClick={() => window.scrollTo(0, 0)} />
-            <a className="sf-room" href="#planner">
-              <Plus />
-              Создать комнату
-            </a>
-          </div>
-          <main className="sf-home-main">
-            <Plan {...planProps} preview comment={false} />
-          </main>
-        </div>
-        <section className="sf-home-about" id="about">
-          <div className="sf-home-about-copy">
-            <h1><ChalkLettering>Планировка комнаты</ChalkLettering></h1>
-            <p>Создай свою 3D-комнату, расставь мебель в удобном для тебя месте. Выгрузи смету и найди мебель подходящего размера</p>
-          </div>
-          <a className="sf-room sf-home-about-action" href="#planner"><Plus /> Создать комнату</a>
-          <svg className="sf-home-chalk-tag" viewBox="0 0 108 40" role="img" aria-label="#хайп">
-            <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-              <path strokeWidth="1.45" d="M8 15 5 35m11-21-4 21M2 22l17-1M1 29l17-1" />
-              <path strokeWidth="1.7" d="M23 17q5 9 13 18m0-18q-9 13-14 18" />
-              <path strokeWidth="1.5" d="M55 22c-2-8-13-6-14 4-1 8 7 12 12 5l3-8m0-6-1 13q0 4 3 5" />
-              <path strokeWidth="1.7" d="M62 17q-2 17 2 17 3 0 11-16l-1 17m-9-24q1 6 6 1 1-1 1-3" />
-              <path strokeWidth="1.55" d="M83 35l1-17m0 7q5-10 11-7 3 2 2 10l-1 7" />
-            </g>
-          </svg>
-        </section>
-      </div>
-    );
-  }
+  const problems = issues(p);
+  const checks = [
+    "Комната: " + p.w + " × " + p.d + " см.",
+    "Смета: " + money(total) + ". Бюджет: " + money(p.budget) + ".",
+    total > p.budget ? "Превышение бюджета: " + money(total - p.budget) + "." : "Бюджет соблюдён.",
+    ...p.items.map((item) => item.name + ": " + (problems[item.id] || "проверки планировщика не выявили препятствий.")),
+    "Планировщик проверяет дверь комнаты. Зона открывания створок шкафа неизвестна.",
+  ].join("\n").slice(0, 12000);
+    if (storefront)
+      return (
+        <Showroom
+        roomWidth={p.w}
+          add={add}
+          plan={() => {
+            showStorefront(false);
+            setTab("План");
+            window.scrollTo(0, 0);
+            setShowPlanUpload(true);
+          }}
+          uploadPlan={(file?: File) => {
+            showStorefront(false);
+            setTab("План");
+            window.scrollTo(0, 0);
+            setPendingPlanFile(file);
+            setShowPlanUpload(true);
+          }}
+        />
+      );
   return (
     <>
       <header>
-        <Brand onClick={() => { setTab("План"); location.hash = ""; }} />
-        <a className="to-shop" href="#" onClick={() => setTab("План")}>
-          На главную
-        </a>
+        <button className="sf-brand" onClick={()=>showStorefront(true)} aria-label="Перейти на главную"><span>ф</span>форма.</button>
+        <button className="to-shop" onClick={() => showStorefront(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <House size={14} /> На главную
+        </button>
 
         <i className="navdivider" />
         <span className="navtitle">Планировщик интерьера</span>
         <div className="navright">
           <span className="saved">
             <HardDrive />
-            {saved ? "Сохранено локально" : "Сохранение недоступно"}
+            {copy === "shared" && !kept
+              ? "Копия по ссылке · не сохранена"
+              : saved
+                ? "Сохранено локально"
+                : "Сохранение недоступно"}
           </span>
-          <i className="navdivider" />
-          <label className="mode">
-            <select
-              aria-label="Режим работы"
-              value={p.tender ? "tender" : "private"}
-              onChange={(e) => patch({ tender: e.target.value === "tender" })}
-            >
-              <option value="private">Частный заказчик</option>
-              <option value="tender">Служебная закупка / Тендер</option>
-            </select>
-            <ChevronDown />
-          </label>
         </div>
       </header>
       <main>
+        <div className="breadcrumbs">
+          <button
+            type="button"
+            className="breadcrumb-link"
+            onClick={() => showStorefront(true)}
+            title="Перейти на главную витрину"
+          >
+            <House size={14} /> Главная
+          </button>
+          <ChevronRight />
+          <button
+            type="button"
+            className="breadcrumb-link"
+            onClick={() => setShowPlanUpload(true)}
+            title="Открыть чертёж и помещения квартиры"
+          >
+            <FolderClosed size={14} /> Квартира
+          </button>
+          <ChevronRight />
+          <span className="breadcrumb-current">{p.name || "Гостиная"}</span>
+        </div>
         <div className="projectbar">
           <div>
-            <h1>Гостиная</h1>
+            <h1>{p.name || "Гостиная"}</h1>
             <div className="metadata">
               <span>
                 <SquareDashed />
@@ -390,8 +472,68 @@ function App() {
                 {p.items.length} предм.
               </span>
             </div>
+            {p.rooms && p.rooms.length > 0 && (
+              <div
+                className="room-switcher"
+                style={{
+                  display: "flex",
+                  gap: 8,
+                  marginTop: 10,
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                }}
+              >
+                <span style={{ fontSize: 12, color: "#6e7568", fontWeight: 500 }}>
+                  Комнаты квартиры:
+                </span>
+                {p.rooms.map((rm) => {
+                  const isActive = p.selectedRoomId
+                    ? p.selectedRoomId === rm.id
+                    : p.name === rm.name;
+                  return (
+                    <button
+                      key={rm.id}
+                      type="button"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        borderRadius: 16,
+                        padding: "4px 11px",
+                        fontSize: 12,
+                        cursor: "pointer",
+                        background: isActive ? "#38422f" : "#ffffff",
+                        color: isActive ? "#ffffff" : "#2d3428",
+                        border: "1px solid " + (isActive ? "#38422f" : "#ccd2c7"),
+                        boxShadow: isActive ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
+                        transition: "all 120ms ease",
+                      }}
+                      onClick={() => switchRoom(rm)}
+                    >
+                      <b>{rm.name}</b>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          opacity: 0.85,
+                          background: isActive
+                            ? "rgba(255,255,255,0.2)"
+                            : "#f0f2ed",
+                          padding: "1px 5px",
+                          borderRadius: 8,
+                        }}
+                      >
+                        {rm.area || `${rm.w}×${rm.d}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className="topactions">
+            <button className="outline" aria-expanded={showAi} onClick={() => setShowAi(!showAi)}>
+              <MessageSquare /> ИИ
+            </button>
             <button className="outline" onClick={() => setShare(true)}>
               <Share2 />
               Поделиться
@@ -407,35 +549,126 @@ function App() {
                 <ChevronDown />
               </button>
               {exp && (
-                <div className="exportmenu">
-                  <button onClick={() => exportFile()}>
-                    <Download />
-                    Скачать смету CSV
+                <div className="exportmenu" style={{ minWidth: 235 }}>
+                  <button onClick={() => exportExcel()}>
+                    <FileSpreadsheet size={15} />
+                    Смета в Excel (.xlsx / .xls)
                   </button>
                   <button onClick={() => exportFile(true)}>
-                    <Printer />
-                    Печать / PDF
+                    <FileText size={15} />
+                    Печать и экспорт в PDF
+                  </button>
+                  <button onClick={() => exportPlanPng()}>
+                    <Image size={15} />
+                    Изображение плана (PNG)
+                  </button>
+                  <button onClick={() => exportFile(false)}>
+                    <Download size={15} />
+                    Таблица CSV
                   </button>
                 </div>
               )}
             </div>
           </div>
         </div>
-        <nav className="mobiletabs planner-tabs" aria-label="Инструменты планировщика">
-          {["План", "Каталог", "Смета"].map((t) => (
+        {copy === "shared" && (
+          <p role="note" style={copyBanner}>
+            <Link2 size={14} />
+            <span>
+              Открыта копия по ссылке. Если сохранить её в этом браузере,
+              она займёт место вашего текущего проекта.
+            </span>
+            <span className="actions small" style={{ margin: 0 }}>
+              <button
+                className="primary"
+                title="Заменить сохранённый проект этой копией"
+                onClick={saveCopy}
+              >
+                Заменить мой проект копией
+              </button>
+              <button className="outline" onClick={restoreMine}>
+                Вернуться к моему проекту
+              </button>
+            </span>
+          </p>
+        )}
+        {copy === "broken" && (
+          <p role="alert" style={banner}>
+            <Info size={14} />
+            <span>
+              Ссылка на проект повреждена. Открыт ваш сохранённый проект, данные
+              не изменены.
+            </span>
+            <span className="actions small" style={{ margin: 0 }}>
+              <button className="outline" onClick={() => setCopy(null)}>
+                Понятно
+              </button>
+            </span>
+          </p>
+        )}
+        {sample && (
+          <p role="note" style={banner}>
+            <Info size={14} />
+            <span>
+              Демонстрационный пример — это не ваш проект. Измените размеры
+              комнаты или добавьте свою мебель, чтобы начать.
+            </span>
+          </p>
+        )}
+        {showAi && <AiPanel patch={patch} checks={checks} close={() => setShowAi(false)}
+          addFurniture={(furniture) => {
+            const kinds: Record<string, Kind> = {
+              "диван": "sofa", "стол": "table", "шкаф": "cabinet", "кресло": "chair",
+              "стул": "chair", "рабочий стол": "desk", "письменный стол": "desk", "стеллаж": "shelf",
+              sofa: "sofa", table: "table", cabinet: "cabinet", chair: "chair", desk: "desk", shelf: "shelf",
+            };
+            const category = furniture.category?.trim().toLowerCase() || "";
+            const name = furniture.name?.trim();
+            const { widthCm, depthCm, heightCm } = furniture.dimensions;
+            if (!Object.hasOwn(kinds, category) || !name || !widthCm || !depthCm || !heightCm) return false;
+            const item = makeItem({
+              kind: kinds[category], name, w: widthCm, d: depthCm, h: heightCm,
+              price: 0, material: furniture.material || "", shop: "", type: "Имеющаяся мебель", url: "",
+            }, Math.max(0, Math.round((p.w - widthCm) / 2)), Math.max(0, Math.round((p.d - depthCm) / 2)));
+            setP((prev) => ({ ...prev, items: [...prev.items, { ...item, owned: true }] }));
+            select(item.id);
+            setTab("План");
+            return true;
+          }} />}
+        <nav className="mobiletabs">
+          {["Каталог", "План", "Смета"].map((t) => (
             <button
               key={t}
               className={tab === t ? "active" : ""}
-              aria-pressed={tab === t}
               onClick={() => setTab(t)}
             >
               {t}
             </button>
           ))}
         </nav>
-        <div className="workspace planner-workspace" data-tab={tab}>
+        <div className="workspace" data-tab={tab}>
           <Sidebar p={p} patch={patch} add={add} notify={notify} />
-          <Plan {...planProps} />
+          <Plan
+            p={p}
+            patch={patch}
+            selected={sel}
+            select={select}
+            change={change}
+            problems={problems}
+            comment={comment}
+            setComment={setComment}
+            addPin={(x, y) => setNote({ x, y })}
+            openPlanUpload={() => setShowPlanUpload(true)}
+            deleteItem={(id) => {
+              patch({ items: p.items.filter((item) => item.id !== id) });
+              select("");
+              notify("Предмет удалён с плана");
+            }}
+            deletePin={(id) => {
+              patch({ pins: p.pins.filter((pin) => pin.id !== id) });
+              notify("Заметка удалена");
+            }}
+          />
           <Estimate
             p={p}
             selected={sel}
@@ -551,6 +784,30 @@ function App() {
           </form>
         </dialog>
       )}
+      {showPlanUpload && (
+        <DeveloperPlanModal
+          project={p}
+          initialFile={pendingPlanFile}
+          onApply={(data) => {
+            patch({
+              name: data.name,
+              w: data.w,
+              d: data.d,
+              source: data.source,
+              planImage: data.planImage,
+              planImageOpacity: data.planImageOpacity,
+              rooms: data.rooms,
+              selectedRoomId: data.selectedRoomId,
+            });
+            setPendingPlanFile(undefined);
+          }}
+          onClose={() => {
+            setShowPlanUpload(false);
+            setPendingPlanFile(undefined);
+          }}
+          notify={notify}
+        />
+      )}
       {msg && (
         <div role="status" className="toast">
           <Check />
@@ -558,7 +815,13 @@ function App() {
         </div>
       )}
       <article className="print">
-        <h1>Гостиная · смета</h1>
+        <h1>{p.name || "Гостиная"} · смета</h1>
+        {sample && (
+          <p>
+            <strong>Демонстрационный пример</strong> · данные не являются
+            проектом пользователя
+          </p>
+        )}
         <p>
           {p.w} × {p.d} × {p.h} см · {area} м²
         </p>

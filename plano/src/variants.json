@@ -1,0 +1,123 @@
+{
+  "80593873": [
+    {
+      "kind": "sofa",
+      "name": "Угловой диван-кровать Слим",
+      "w": 206,
+      "d": 153,
+      "h": 91,
+      "price": 29999,
+      "material": "Обивка из велюра",
+      "shop": "Hoff",
+      "type": "Новая",
+      "url": "https://hoff.ru/catalog/gostinaya/divany/uglovye/uglovoy_divan_krovat_slim_id9558157/?articul=80593873",
+      "sourceUrl": "https://hoff.ru/catalog/gostinaya/divany/",
+      "sku": "80593873",
+      "finish": "Серый",
+      "color": "#8A8987"
+    },
+    {
+      "kind": "sofa",
+      "name": "Угловой диван-кровать Слим",
+      "w": 206,
+      "d": 153,
+      "h": 91,
+      "price": 29999,
+      "material": "Обивка из велюра",
+      "shop": "Hoff",
+      "type": "Новая",
+      "url": "https://hoff.ru/catalog/gostinaya/divany/uglovye/uglovoy_divan_krovat_slim_id9558189/?articul=80593875",
+      "sourceUrl": "https://hoff.ru/catalog/gostinaya/divany/uglovye/uglovoy_divan_krovat_slim_id9558189/?articul=80593875",
+      "sku": "80593875",
+      "finish": "Бежевый",
+      "color": "#C6B49B"
+    }
+  ],
+  "80731033": [
+    {
+      "kind": "pillow",
+      "name": "Декоративная подушка HOFF Мотив",
+      "w": 40,
+      "d": 40,
+      "h": 0,
+      "price": 399,
+      "material": "Чехол из поликоттона",
+      "shop": "Hoff",
+      "type": "Новая",
+      "url": "https://hoff.ru/catalog/tovary_dlya_doma/tekstil/dekorativnye_podushki/dekorativnye_podushki/dekorativnaya_podushka_motiv_id10944890/?articul=80731033",
+      "sourceUrl": "https://hoff.ru/catalog/tovary_dlya_doma/tekstil/dekorativnye_podushki/dekorativnye_podushki/?razmer_podushki=40h40_sm",
+      "sku": "80731033",
+      "dimensionNote": "Толщина не указана. На плане показаны ширина и длина.",
+      "finish": "Тёмно-серый",
+      "color": "#59595A"
+    },
+    {
+      "kind": "pillow",
+      "name": "Декоративная подушка HOFF Мотив",
+      "w": 40,
+      "d": 40,
+      "h": 0,
+      "price": 399,
+      "material": "Чехол из поликоттона",
+      "shop": "Hoff",
+      "type": "Новая",
+      "url": "https://hoff.ru/catalog/tovary_dlya_doma/tekstil/dekorativnye_podushki/dekorativnye_podushki/dekorativnaya_podushka_motiv_id10944892/?articul=80731034",
+      "sourceUrl": "https://hoff.ru/catalog/tovary_dlya_doma/tekstil/dekorativnye_podushki/dekorativnye_podushki/dekorativnaya_podushka_motiv_id10944892/?articul=80731034",
+      "sku": "80731034",
+      "dimensionNote": "Толщина не указана. На плане показаны ширина и длина.",
+      "finish": "Коричневый",
+      "color": "#916851"
+    },
+    {
+      "kind": "pillow",
+      "name": "Декоративная подушка HOFF Мотив",
+      "w": 40,
+      "d": 40,
+      "h": 0,
+      "price": 399,
+      "material": "Чехол из поликоттона",
+      "shop": "Hoff",
+      "type": "Новая",
+      "url": "https://hoff.ru/catalog/tovary_dlya_doma/tekstil/dekorativnye_podushki/dekorativnye_podushki/dekorativnaya_podushka_motiv_id10944884/?articul=80731031",
+      "sourceUrl": "https://hoff.ru/catalog/tovary_dlya_doma/tekstil/dekorativnye_podushki/dekorativnye_podushki/dekorativnaya_podushka_motiv_id10944884/?articul=80731031",
+      "sku": "80731031",
+      "dimensionNote": "Толщина не указана. На плане показаны ширина и длина.",
+      "finish": "Бежевый",
+      "color": "#CDBB9C"
+    }
+  ],
+  "1345210373": [
+    {
+      "kind": "table",
+      "name": "Круглый столик МояМебель",
+      "w": 50,
+      "d": 50,
+      "h": 50,
+      "price": 6945,
+      "material": "Металлические ножки",
+      "shop": "Ozon",
+      "type": "Новая",
+      "url": "https://www.ozon.ru/product/stolik-zhurnalnyy-stolik-kofeynyy-prikrovatnyy-kruglyy-diametr-50-sm-vysota-50-sm-tsvet-belyy-1345210373/",
+      "sourceUrl": "https://www.ozon.ru/product/stolik-zhurnalnyy-stolik-kofeynyy-prikrovatnyy-kruglyy-diametr-50-sm-vysota-50-sm-tsvet-belyy-1345210373/",
+      "sku": "1345210373",
+      "finish": "Белый, чёрные ножки",
+      "color": "#F1EFEA"
+    },
+    {
+      "kind": "table",
+      "name": "Круглый столик МояМебель",
+      "w": 50,
+      "d": 50,
+      "h": 50,
+      "price": 6945,
+      "material": "Металлические ножки",
+      "shop": "Ozon",
+      "type": "Новая",
+      "url": "https://www.ozon.ru/product/stolik-zhurnalnyy-stolik-kofeynyy-prikrovatnyy-kruglyy-diametr-50-sm-vysota-50-sm-tsvet-myatnyy-na-1362690365/?from_sku=1345210373&oos_search=false",
+      "sourceUrl": "https://www.ozon.ru/product/stolik-zhurnalnyy-stolik-kofeynyy-prikrovatnyy-kruglyy-diametr-50-sm-vysota-50-sm-tsvet-myatnyy-na-1362690365/?from_sku=1345210373&oos_search=false",
+      "sku": "1362690365",
+      "finish": "Пыльно-мятный, серебристые ножки",
+      "color": "#A7C4B5"
+    }
+  ]
+}

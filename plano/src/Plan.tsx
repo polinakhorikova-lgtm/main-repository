@@ -10,13 +10,16 @@ import {
   ScanLine,
   ShieldCheck,
   TriangleAlert,
+  Camera,
 } from "lucide-react";
 import { maxRoomSize, minimumRoomSide, size, type Item, type Project } from "./model";
 import { demoRise, HomeFurniture, HomeRoomFloor } from "./HomeRoomScene";
+import { rotateOnPlan } from "./geometry/rotateOnPlan";
+
 type Props = {
   p: Project;
   preview?: boolean;
-  patch: (u: Partial<Project>) => void;
+  patch?: (u: Partial<Project>) => void;
   selected: string;
   select: (id: string) => void;
   change: (id: string, u: Partial<Item>) => void;
@@ -24,19 +27,26 @@ type Props = {
   comment: boolean;
   setComment: (v: boolean) => void;
   addPin: (x: number, y: number) => void;
+  sample?: boolean;
+  openPlanUpload?: () => void;
+  deleteItem?: (id: string) => void;
+  deletePin?: (id: string) => void;
 };
+
 const previewOrbit = { angle: -32, tilt: 0.68, roll: 0 };
-const editorOrbit = { angle: -10, tilt: 0.68, roll: 0 };
+const editorOrbit = { angle: -24, tilt: 0.68, roll: 0 };
 
 function Drawing({ i, iso }: { i: Item; iso: boolean }) {
   const { w, d, kind } = i;
-  if (i.demoShape === "rug") return (
-    <g fill="none" stroke="#9a786a">
-      <rect width={w} height={d} rx="5" fill="#e1c0a7" />
-      <rect x="5" y="5" width={w - 10} height={d - 10} rx="3" strokeWidth="2" />
-      <rect x="12" y="12" width={w - 24} height={d - 24} rx="2" strokeDasharray="3 3" />
-    </g>
-  );
+  if (i.demoShape === "rug") {
+    return (
+      <g fill="none" stroke="#9a786a">
+        <rect width={w} height={d} rx="5" fill="#e1c0a7" />
+        <rect x="5" y="5" width={w - 10} height={d - 10} rx="3" strokeWidth="2" />
+        <rect x="12" y="12" width={w - 24} height={d - 24} rx="2" strokeDasharray="3 3" />
+      </g>
+    );
+  }
   if (i.demoShape === "tv") return <rect width={w} height={d} rx="3" fill="#30353a" stroke="#181a1c" />;
   if (i.demoShape === "nightstand" || (iso && kind === "cabinet")) {
     return <rect width={w} height={d} rx="2" fill="url(#timber)" stroke="#927653" />;
@@ -125,6 +135,7 @@ function Drawing({ i, iso }: { i: Item; iso: boolean }) {
     </g>
   );
 }
+
 export default function Plan({
   p,
   preview = false,
@@ -136,18 +147,25 @@ export default function Plan({
   comment,
   setComment,
   addPin,
+  openPlanUpload,
+  deleteItem,
+  deletePin,
 }: Props) {
   const [iso, setIso] = useState(true),
     [orbit, setOrbit] = useState(preview ? previewOrbit : editorOrbit),
     [zones, setZones] = useState(false),
     [zoom, setZoom] = useState(preview ? 1.25 : 1),
     [pin, setPin] = useState(""),
-    [outlet, setOutlet] = useState<number | null>(null);
+    [outlet, setOutlet] = useState<number | null>(null),
+    [actionWarning, setActionWarning] = useState(""),
+    [showPlanOverlayIn3D, setShowPlanOverlayIn3D] = useState(false);
+
   const seenOutlets = useRef(new Set<number>());
   const displayedOrbit = useRef(orbit);
   const orbitRequest = useRef<typeof orbit | null>(null);
   const flick = useRef({ yaw: 0, roll: 0 });
   const lastHover = useRef<{ x: number; y: number; time: number } | null>(null);
+
   const resetFlick = () => {
     flick.current = { yaw: 0, roll: 0 };
     lastHover.current = null;
@@ -156,7 +174,11 @@ export default function Plan({
   const resize = useRef<{ side: "w" | "d"; start: number; value: number; inverse: DOMMatrix } | null>(null);
   const world = useRef<SVGGElement>(null),
     rotation = useRef<{
-      x: number; y: number; angle: number; tilt: number; roll: number;
+      x: number;
+      y: number;
+      angle: number;
+      tilt: number;
+      roll: number;
       horizontalSwipe?: boolean;
     } | null>(null),
     drag = useRef<{
@@ -166,27 +188,31 @@ export default function Plan({
       ox: number;
       oy: number;
     } | null>(null);
+
   const point = (e: React.PointerEvent | React.MouseEvent) => {
     const m = world.current?.getScreenCTM();
     return m
       ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
       : new DOMPoint();
   };
+
   const { w, d } = p,
     door = Math.min(86, w - 30, d),
     chosen = p.items.find((i) => i.id === selected),
-    fault = problems[selected] || Object.values(problems)[0],
+    fault = actionWarning || problems[selected] || Object.values(problems)[0],
     unit = Math.max(1, Math.max(w, d) / 420),
     pad = 48 * unit;
+
   const { angle, tilt, roll } = orbit;
-  const radians = angle * Math.PI / 180;
+  const radians = (angle * Math.PI) / 180;
   const sin = Math.sin(radians);
   const cos = Math.cos(radians);
-  const rollRadians = roll * Math.PI / 180;
+  const rollRadians = (roll * Math.PI) / 180;
   const grid = Math.max(20, Math.ceil(Math.max(w, d) / 40 / 10) * 10);
   const tallest = Math.max(0, ...p.items.map((i) => i.h));
-  const largestRise = preview ? demoRise(tallest, tilt) : Math.min(tallest, 200) * 0.52;
+  const largestRise = demoRise(Math.max(tallest, 240), tilt);
   const diameter = Math.hypot(w, d) + 2 * pad;
+
   useEffect(() => {
     if (!preview) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -204,29 +230,41 @@ export default function Plan({
       const target = reduceMotion.matches ? 1.25 : 1.25 - scrollProgress * 0.56;
       if (current !== target) {
         const eased = 1 - Math.exp(-elapsed / 95);
-        const next = Math.abs(target - current) < 0.001
-          ? target : current + (target - current) * eased;
+        const next =
+          Math.abs(target - current) < 0.001
+            ? target
+            : current + (target - current) * eased;
         displayedZoom.current = next;
         setZoom(next);
       }
       const requested = orbitRequest.current;
       const pose = displayedOrbit.current;
       if (requested) {
-        const close = Math.abs(requested.angle - pose.angle) < 0.06 &&
+        const close =
+          Math.abs(requested.angle - pose.angle) < 0.06 &&
           Math.abs(requested.tilt - pose.tilt) < 0.0008 &&
           Math.abs(requested.roll - pose.roll) < 0.04;
         const response = 1 - Math.exp(-elapsed / 35);
-        const next = close || reduceMotion.matches ? requested : {
-          angle: pose.angle + (requested.angle - pose.angle) * response,
-          tilt: pose.tilt + (requested.tilt - pose.tilt) * response,
-          roll: pose.roll + (requested.roll - pose.roll) * response,
-        };
+        const next =
+          close || reduceMotion.matches
+            ? requested
+            : {
+                angle: pose.angle + (requested.angle - pose.angle) * response,
+                tilt: pose.tilt + (requested.tilt - pose.tilt) * response,
+                roll: pose.roll + (requested.roll - pose.roll) * response,
+              };
         if (next === requested) orbitRequest.current = null;
         displayedOrbit.current = next;
         setOrbit(next);
       }
 
-      if (!reduceMotion.matches && !requested && !rotation.current && !drag.current && !resize.current) {
+      if (
+        !reduceMotion.matches &&
+        !requested &&
+        !rotation.current &&
+        !drag.current &&
+        !resize.current
+      ) {
         const momentum = flick.current;
         const previousPhase = orbitTime / 4200;
         orbitTime += elapsed;
@@ -253,15 +291,18 @@ export default function Plan({
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
   }, [preview]);
+
   const frameWidth = preview ? diameter * 1.23 : Math.abs(cos) * w + Math.abs(sin) * d + 2 * pad;
   const frameDepth = preview ? diameter * 1.02 : tilt * (Math.abs(sin) * w + Math.abs(cos) * d) + 2 * pad;
   const viewBox = iso
     ? `${(w - frameWidth) / 2} ${(d - frameDepth) / 2 - largestRise} ${frameWidth} ${frameDepth + largestRise}`
     : `${-pad} ${-pad} ${w + 2 * pad} ${d + 2 * pad}`;
+
   const depth = (i: Item) => {
     const bounds = size(i);
     return (i.x + bounds.w / 2) * sin + (i.y + bounds.d / 2) * cos;
   };
+
   function adjustOrbit(angle: number, tilt: number, roll = 0) {
     const next = {
       angle: preview ? angle : angle % 360,
@@ -271,6 +312,7 @@ export default function Plan({
     if (preview) orbitRequest.current = next;
     else setOrbit(next);
   }
+
   function project(x: number, y: number) {
     const dx = x - w / 2;
     const dy = y - d / 2;
@@ -281,16 +323,21 @@ export default function Plan({
       d / 2 + zoom * (Math.sin(rollRadians) * planeX + Math.cos(rollRadians) * planeY),
     ];
   }
+
   function setDimension(side: "w" | "d", value: number) {
     const next = Math.min(maxRoomSize, Math.max(minimumRoomSide(p, side), Math.round(value)));
-    if (next !== p[side]) patch({ [side]: next, source: "Ручной ввод" });
+    if (next !== p[side] && patch) {
+      patch({ [side]: next, source: "Ручной ввод" });
+    }
   }
+
   function finishGesture() {
     if (resize.current || drag.current || rotation.current) resetFlick();
     resize.current = null;
     drag.current = null;
     rotation.current = null;
   }
+
   function dimension(side: "w" | "d") {
     const offset = 33 * unit;
     const depthEdge = d + offset;
@@ -302,7 +349,7 @@ export default function Plan({
     const dy = (endY - y) / length;
     const trim = Math.min(length * 0.1, 24 * unit);
     const shortened = length - trim * 2;
-    const direction = Math.atan2(dy, dx) * 180 / Math.PI;
+    const direction = (Math.atan2(dy, dx) * 180) / Math.PI;
     const midX = (x + endX) / 2;
     const midY = (y + endY) / 2;
     const outward = Math.sign((midX - w / 2) * -dy + (midY - d / 2) * dx) || 1;
@@ -311,10 +358,16 @@ export default function Plan({
     const arrow = `M0 0H${shortened} M${head} ${-head / 2}L0 0l${head} ${head / 2}
       M${shortened - head} ${-head / 2}L${shortened} 0l${-head} ${head / 2}`;
     return (
-      <g key={side} className="plan-dimension" role="slider" tabIndex={0}
+      <g
+        key={side}
+        className="plan-dimension"
+        role="slider"
+        tabIndex={0}
         aria-label={side === "w" ? "Длина комнаты" : "Ширина комнаты"}
-        aria-valuenow={p[side]} aria-valuemin={minimumRoomSide(p, side)}
-        aria-valuemax={maxRoomSize} aria-valuetext={`${p[side]} см`}
+        aria-valuenow={p[side]}
+        aria-valuemin={minimumRoomSide(p, side)}
+        aria-valuemax={maxRoomSize}
+        aria-valuetext={`${p[side]} см`}
         aria-orientation={side === "w" ? "horizontal" : "vertical"}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
@@ -330,9 +383,12 @@ export default function Plan({
         }}
         onKeyDown={(event) => {
           const values: Record<string, number> = {
-            ArrowLeft: p[side] - 5, ArrowDown: p[side] - 5,
-            ArrowRight: p[side] + 5, ArrowUp: p[side] + 5,
-            Home: minimumRoomSide(p, side), End: maxRoomSize,
+            ArrowLeft: p[side] - 5,
+            ArrowDown: p[side] - 5,
+            ArrowRight: p[side] + 5,
+            ArrowUp: p[side] + 5,
+            Home: minimumRoomSide(p, side),
+            End: maxRoomSize,
           };
           if (!Object.hasOwn(values, event.key)) return;
           event.stopPropagation();
@@ -344,36 +400,30 @@ export default function Plan({
           <path className="dimension-hit" d={`M0 0H${shortened}`} strokeWidth={22 * unit} />
           <path className="dimension-line" d={arrow} strokeWidth={2.8 * unit} />
         </g>
-        <text x={midX - dy * labelGap * outward} y={midY + dx * labelGap * outward} fontSize={11 * unit}
-          strokeWidth={5 * unit} dominantBaseline="central" textAnchor="middle">
+        <text
+          x={midX - dy * labelGap * outward}
+          y={midY + dx * labelGap * outward}
+          fontSize={11 * unit}
+          strokeWidth={5 * unit}
+          dominantBaseline="central"
+          textAnchor="middle"
+        >
           {p[side]} см
         </text>
       </g>
     );
   }
+
+  const rotateItem = (item: Item) => {
+    if (item.locked || comment) return;
+    const next = rotateOnPlan(item, p);
+    setActionWarning(next ? "" : "Для поворота не хватает места в комнате");
+    if (next) change(item.id, next);
+  };
+
   const scene = (
     <g ref={world}>
       <defs>
-        <pattern id="laminate" width="180" height="76" patternUnits="userSpaceOnUse"
-          patternTransform="rotate(16)">
-          <rect width="180" height="76" fill="#ead4b0" />
-          <path d="M31 0h88v19H31Z M59 38h77v19H59Z" fill="#e4c8a1" />
-          <path d="M0 19h65v19H0Z M147 19h33v19h-33Z M22 57h93v19H22Z" fill="#f0dfc1" />
-          <path d="M0 0h180M0 19h180M0 38h180M0 57h180M31 0v19m88-19v19
-            M65 19v19m82-19v19M59 38v19m77-19v19M22 57v19m93-19v19"
-            fill="none" stroke="#9d7955" strokeWidth=".76" opacity=".62" />
-          <path d="M4 5q11-3 22 0m9 5c22-7 27-8 38-4s22 5 41-1m13 8q24-9 49-5
-            M42 14q16-5 27-2t29 1M2 28c19 6 27-5 43-5s11 3 16 4M70 31q17-12 42-7t30 3
-            M75 33q14-5 26-4m50-5q12 7 25 4M4 43q19 9 49 1m13 2c14 6 24 7 35 1s19-4 30 0
-            M69 50q17 8 41 1m31-4q20 11 34 1M4 65q6-2 13 0m11 5q18-12 39-8t41 3
-            M31 72q16-6 35-5m53-3q19 12 40 4t18-2M122 70q14 3 26 1"
-            fill="none" stroke="#986d48" strokeWidth=".9" opacity=".48" />
-          <g fill="none" stroke="#a6794d" strokeWidth=".7" opacity=".65">
-            <ellipse cx="80" cy="9" rx="5" ry="1.5" />
-            <ellipse cx="98" cy="48" rx="4.5" ry="1.3" />
-            <ellipse cx="150" cy="69" rx="5.5" ry="1.6" />
-          </g>
-        </pattern>
         <pattern
           id="floor"
           width={grid}
@@ -407,15 +457,34 @@ export default function Plan({
           />
         </pattern>
       </defs>
-      {preview ? <HomeRoomFloor w={w} d={d} angle={angle} tilt={tilt} /> : <rect
-        x="-3"
-        y="-3"
-        width={w + 6}
-        height={d + 6}
-        fill={iso ? "url(#laminate)" : "url(#floor)"}
-        stroke="#202020"
-        strokeWidth="7"
-      />}
+
+      {iso ? (
+        <HomeRoomFloor w={w} d={d} angle={angle} tilt={tilt} />
+      ) : (
+        <rect
+          x="-3"
+          y="-3"
+          width={w + 6}
+          height={d + 6}
+          fill="url(#floor)"
+          stroke="#202020"
+          strokeWidth="7"
+        />
+      )}
+
+      {(!iso || showPlanOverlayIn3D) && p.planImage && (
+        <image
+          href={p.planImage}
+          x="0"
+          y="0"
+          width={w}
+          height={d}
+          preserveAspectRatio="none"
+          opacity={p.planImageOpacity ?? (iso ? 0.25 : 0.45)}
+          style={{ pointerEvents: "none" }}
+        />
+      )}
+
       <path d={`M24 ${d}h${door}`} stroke="white" strokeWidth="9" />
       <path
         d={`M24 ${d}v-${door} A${door} ${door} 0 0 1 ${24 + door} ${d}Z`}
@@ -430,18 +499,19 @@ export default function Plan({
         <rect x={w * 0.5} y={-7 * unit} width={w * 0.31} height={8 * unit} />
         <path d={`M${w * 0.5} ${-3 * unit}h${w * 0.31} M${w * 0.655} ${-7 * unit}v${8 * unit}`} />
       </g>
+
       {[...p.items]
-        .sort((a, b) => Number(b.demoShape === "rug") - Number(a.demoShape === "rug") || (iso ? depth(a) - depth(b) : 0))
+        .sort(
+          (a, b) =>
+            Number(b.demoShape === "rug") - Number(a.demoShape === "rug") ||
+            (iso ? depth(a) - depth(b) : 0)
+        )
         .map((i) => {
           const j = p.items.indexOf(i),
             s = size(i),
-            rise = iso ? Math.min(i.h, 200) * 0.52 / tilt : 0,
-            hx = -sin * rise,
-            hy = -cos * rise,
-            sideX = hx >= 0 ? 0 : s.w,
-            sideY = hy >= 0 ? 0 : s.d,
             active = selected === i.id,
             color = problems[i.id] ? "#cb534a" : "#407ec3";
+
           return (
             <g
               key={i.id}
@@ -456,6 +526,7 @@ export default function Plan({
                 e.stopPropagation();
                 setOutlet(null);
                 select(i.id);
+                setActionWarning("");
                 if (i.locked) return;
                 const at = point(e);
                 drag.current = { id: i.id, x: at.x, y: at.y, ox: i.x, oy: i.y };
@@ -473,57 +544,50 @@ export default function Plan({
                   strokeDasharray="4 4"
                 />
               )}
-              {iso && !preview && i.demoShape !== "rug" && (
-                <g stroke="#737767" strokeWidth="1">
-                  <polygon
-                    points={`0,${sideY} ${s.w},${sideY} ${s.w + hx},${sideY + hy} ${hx},${sideY + hy}`}
-                    fill={i.demoShape === "tv" ? "#24282e" : i.kind === "sofa" ? "#84917a" : i.kind === "chair" ? "#8f685f" : "#ac9373"}
-                  />
-                  <polygon
-                    points={`${sideX},0 ${sideX},${s.d} ${sideX + hx},${s.d + hy} ${sideX + hx},${hy}`}
-                    fill={i.demoShape === "tv" ? "#343940" : i.kind === "sofa" ? "#707e69" : i.kind === "chair" ? "#77524c" : "#947957"}
-                  />
+
+              {iso ? (
+                <g transform={`translate(${s.w / 2} ${s.d / 2}) rotate(${i.angle}) translate(${-i.w / 2} ${-i.d / 2})`}>
+                  <HomeFurniture item={i} angle={angle} tilt={tilt} />
+                </g>
+              ) : (
+                <g transform={`translate(${s.w / 2} ${s.d / 2}) rotate(${i.angle}) translate(${-i.w / 2} ${-i.d / 2})`}>
+                  <Drawing i={i} iso={false} />
                 </g>
               )}
-              {preview && <g transform={`translate(${s.w / 2} ${s.d / 2}) rotate(${i.angle}) translate(${-i.w / 2} ${-i.d / 2})`}>
-                <HomeFurniture item={i} angle={angle} tilt={tilt} />
-              </g>}
-              <g transform={`translate(${hx} ${hy})`}>
-                <g
-                  transform={`translate(${s.w / 2} ${s.d / 2}) rotate(${i.angle}) translate(${-i.w / 2} ${-i.d / 2})`}
+
+              {(active || problems[i.id]) && (
+                <rect
+                  x="-2"
+                  y="-2"
+                  width={s.w + 4}
+                  height={s.d + 4}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth="2"
+                  strokeDasharray={active ? "" : "5 2"}
+                />
+              )}
+
+              <g transform={`translate(${s.w / 2} ${s.d / 2})`}>
+                <circle r="10" fill="#fcfbf4" stroke="#929b8d" />
+                <text
+                  textAnchor="middle"
+                  dy="3.3"
+                  fontSize="9"
+                  fill="#37463b"
+                  fontFamily="monospace"
                 >
-                  {!preview && <Drawing i={i} iso={iso} />}
-                </g>
-                {!preview && (active || problems[i.id]) && (
-                  <rect
-                    x="-2"
-                    y="-2"
-                    width={s.w + 4}
-                    height={s.d + 4}
-                    fill="none"
-                    stroke={color}
-                    strokeWidth="2"
-                    strokeDasharray={active ? "" : "5 2"}
-                  />
-                )}
-                {!preview && <g transform={`translate(${s.w / 2} ${s.d / 2})`}>
-                  <circle r="10" fill="#fcfbf4" stroke="#929b8d" />
-                  <text
-                    textAnchor="middle"
-                    dy="3.3"
-                    fontSize="9"
-                    fill="#37463b"
-                    fontFamily="monospace"
-                  >
-                    {String(j + 1).padStart(2, "0")}
-                  </text>
-                </g>}
-                {active && !i.locked && !comment && (
+                  {String(j + 1).padStart(2, "0")}
+                </text>
+              </g>
+
+              {active && !i.locked && !comment && (
+                <>
                   <g
                     transform={`translate(${s.w + 2} -2)`}
                     onPointerDown={(e) => {
                       e.stopPropagation();
-                      change(i.id, { angle: (i.angle + 90) % 360 });
+                      rotateItem(i);
                     }}
                     style={{ cursor: "pointer" }}
                   >
@@ -533,11 +597,28 @@ export default function Plan({
                       ↻
                     </text>
                   </g>
-                )}
-              </g>
+                  {deleteItem && (
+                    <g
+                      transform="translate(-2 -2)"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        deleteItem(i.id);
+                      }}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <title>Удалить с плана</title>
+                      <circle r="9" fill="#fdf2f2" stroke="#d9534f" strokeWidth="1.2" />
+                      <text textAnchor="middle" dy="3.5" fontSize="12" fontWeight="bold" fill="#d9534f">
+                        ×
+                      </text>
+                    </g>
+                  )}
+                </>
+              )}
             </g>
           );
         })}
+
       {p.pins.map((n, j) => (
         <g
           key={n.id}
@@ -553,27 +634,48 @@ export default function Plan({
             {j + 1}
           </text>
           <title>{n.text}</title>
+          {deletePin && pin === n.id && (
+            <g
+              transform="translate(12 -12)"
+              onClick={(e) => {
+                e.stopPropagation();
+                deletePin(n.id);
+              }}
+              style={{ cursor: "pointer" }}
+            >
+              <circle r="7" fill="#fdf2f2" stroke="#d9534f" strokeWidth="1" />
+              <text textAnchor="middle" dy="3" fontSize="10" fontWeight="bold" fill="#d9534f">
+                ×
+              </text>
+            </g>
+          )}
         </g>
       ))}
     </g>
   );
+
   return (
     <section className={preview ? "plan panel sf-home-room" : "plan panel"}>
-      {!preview && <div className="panelhead">
-        <h2><ScanLine /> План комнаты</h2>
-        <div className="segment">
-          {[false, true].map((v) => (
-            <button
-              key={String(v)}
-              className={iso === v ? "active" : ""}
-              onClick={() => setIso(v)}
-            >
-              {v ? <Box /> : <Layers2 />}
-              {v ? "3D" : "2D"}
-            </button>
-          ))}
+      {!preview && (
+        <div className="panelhead">
+          <h2>
+            <ScanLine /> План комнаты
+          </h2>
+          <div className="segment">
+            {[false, true].map((v) => (
+              <button
+                key={String(v)}
+                className={iso === v ? "active" : ""}
+                onClick={() => setIso(v)}
+              >
+                {v ? <Box /> : <Layers2 />}
+                {v ? "3D" : "2D"}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>}
+      )}
+
       <div className={iso ? "board board--3d" : "board"}>
         {!preview && fault && (
           <div className="floatingwarning" role="status">
@@ -581,35 +683,65 @@ export default function Plan({
             {fault}
           </div>
         )}
-        {!preview && <div className="boardtools">
-          <div className="toolgroup">
+
+        {!preview && (
+          <div className="boardtools">
+            <div className="toolgroup">
+              <button
+                title="Выбор предмета"
+                className={!comment ? "toolactive" : ""}
+                onClick={() => setComment(false)}
+              >
+                <MousePointer2 />
+              </button>
+              <button
+                title="Комментарий на плане"
+                className={comment ? "toolactive" : ""}
+                onClick={() => setComment(true)}
+              >
+                <MessageSquare />
+              </button>
+            </div>
             <button
-              title="Выбор предмета"
-              className={!comment ? "toolactive" : ""}
-              onClick={() => setComment(false)}
+              className={"zonebutton " + (zones ? "on" : "")}
+              onClick={() => setZones(!zones)}
             >
-              <MousePointer2 />
+              <Layers2 /> Зоны проходов
             </button>
-            <button
-              title="Комментарий на плане"
-              className={comment ? "toolactive" : ""}
-              onClick={() => setComment(true)}
-            >
-              <MessageSquare />
-            </button>
+            {openPlanUpload && (
+              <button
+                className={"zonebutton " + (p.planImage ? "on" : "")}
+                title={
+                  p.planImage
+                    ? "План от застройщика активен (нажмите для настройки)"
+                    : "Загрузить фото от застройщика"
+                }
+                onClick={openPlanUpload}
+              >
+                <Camera size={14} /> {p.planImage ? "План застройщика" : "Фото застройщика"}
+              </button>
+            )}
+            {iso && p.planImage && (
+              <button
+                className={"zonebutton " + (showPlanOverlayIn3D ? "on" : "")}
+                title={showPlanOverlayIn3D ? "Скрыть чертёж застройщика в 3D" : "Отобразить чертёж застройщика на полу в 3D"}
+                onClick={() => setShowPlanOverlayIn3D(!showPlanOverlayIn3D)}
+              >
+                {showPlanOverlayIn3D ? "Скрыть чертёж в 3D" : "Чертёж в 3D"}
+              </button>
+            )}
           </div>
-          <button
-            className={"zonebutton " + (zones ? "on" : "")}
-            onClick={() => setZones(!zones)}
-          >
-            <Layers2 /> Зоны проходов
-          </button>
-        </div>}
+        )}
+
         <svg
-          onPointerDownCapture={preview ? () => {
-            orbitRequest.current = null;
-            resetFlick();
-          } : undefined}
+          onPointerDownCapture={
+            preview
+              ? () => {
+                  orbitRequest.current = null;
+                  resetFlick();
+                }
+              : undefined
+          }
           onKeyDownCapture={preview ? resetFlick : undefined}
           className="floorplan"
           style={{ cursor: comment ? "crosshair" : iso ? "grab" : "default" }}
@@ -618,7 +750,12 @@ export default function Plan({
           tabIndex={iso ? 0 : undefined}
           onKeyDown={(e) => {
             if (!iso) return;
-            const step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[e.key];
+            const step = {
+              ArrowLeft: [-8, 0],
+              ArrowRight: [8, 0],
+              ArrowUp: [0, -0.05],
+              ArrowDown: [0, 0.05],
+            }[e.key];
             if (!step) return;
             e.preventDefault();
             const pose = orbitRequest.current ?? orbit;
@@ -648,7 +785,11 @@ export default function Plan({
                 from.horizontalSwipe = Math.abs(dx) >= Math.abs(dy);
               }
               if (from.horizontalSwipe === false) return;
-              adjustOrbit(from.angle + dx * 0.65, from.tilt + dy * 0.003, preview ? from.roll + dy * 0.15 : 0);
+              adjustOrbit(
+                from.angle + dx * 0.65,
+                from.tilt + dy * 0.003,
+                preview ? from.roll + dy * 0.15 : 0
+              );
             }
             const g = drag.current;
             if (g) {
@@ -672,7 +813,9 @@ export default function Plan({
               };
             }
           }}
-          onPointerLeave={() => { lastHover.current = null; }}
+          onPointerLeave={() => {
+            lastHover.current = null;
+          }}
           onLostPointerCapture={finishGesture}
           onPointerUp={finishGesture}
           onPointerCancel={finishGesture}
@@ -690,26 +833,45 @@ export default function Plan({
               {dimension("d")}
             </g>
           )}
+
           <g
-            transform={`translate(${w / 2} ${d / 2}) scale(${zoom}) ${iso ? `rotate(${roll}) scale(1 ${tilt}) rotate(${angle})` : ""} translate(${-w / 2} ${-d / 2})`}
+            transform={`translate(${w / 2} ${d / 2}) scale(${zoom}) ${
+              iso ? `rotate(${roll}) scale(1 ${tilt}) rotate(${angle})` : ""
+            } translate(${-w / 2} ${-d / 2})`}
           >
             {scene}
           </g>
+
           {[0.28, 0.73].map((position, index) => {
             const [x, y] = project(w + 7 * unit, d * position);
             const towardCenter = x > w / 2 ? -1 : 1;
             const open = outlet === index;
             return (
-              <g key={position} className="plan-outlet" aria-label="Розетка"
+              <g
+                key={position}
+                className="plan-outlet"
+                aria-label="Розетка"
                 transform={`translate(${x} ${y}) scale(${unit})`}
-                onPointerDown={(event) => { if (!comment) event.stopPropagation(); }}
+                onPointerDown={(event) => {
+                  if (!comment) event.stopPropagation();
+                }}
                 onPointerEnter={(event) => {
-                  if (event.pointerType !== "mouse" || event.buttons || comment ||
-                    resize.current || rotation.current || drag.current || seenOutlets.current.has(index)) return;
+                  if (
+                    event.pointerType !== "mouse" ||
+                    event.buttons ||
+                    comment ||
+                    resize.current ||
+                    rotation.current ||
+                    drag.current ||
+                    seenOutlets.current.has(index)
+                  )
+                    return;
                   seenOutlets.current.add(index);
                   setOutlet(index);
                 }}
-                onPointerLeave={() => setOutlet((shown) => shown === index ? null : shown)}
+                onPointerLeave={() =>
+                  setOutlet((shown) => (shown === index ? null : shown))
+                }
               >
                 <circle r="8" fill="transparent" />
                 <g className={open ? "outlet-symbol open" : "outlet-symbol"}>
@@ -717,58 +879,79 @@ export default function Plan({
                   <circle cx="-1.5" r=".7" fill="#242424" />
                   <circle cx="1.5" r=".7" fill="#242424" />
                 </g>
-                {open && <text x={towardCenter * 13} y="0" dominantBaseline="central"
-                  textAnchor={towardCenter === -1 ? "end" : "start"}>
-                  Розетка
-                </text>}
+                {open && (
+                  <text
+                    x={towardCenter * 13}
+                    y="0"
+                    dominantBaseline="central"
+                    textAnchor={towardCenter === -1 ? "end" : "start"}
+                  >
+                    Розетка
+                  </text>
+                )}
               </g>
             );
           })}
         </svg>
-        {!preview && <div className="boardfoot">
-          <div className="toolgroup">
-            <button
-              title="Уменьшить"
-              onClick={() => setZoom(Math.max(0.5, zoom - 0.1))}
-            >
-              <Minus />
-            </button>
-            <span>{Math.round(zoom * 100)}%</span>
-            <button
-              title="Увеличить"
-              disabled={zoom >= 1}
-              onClick={() => setZoom(Math.min(1, zoom + 0.1))}
-            >
-              <Plus />
-            </button>
-            <button title="Вписать план" onClick={() => { setZoom(1); adjustOrbit(editorOrbit.angle, editorOrbit.tilt); }}>
-              <Maximize />
-            </button>
+
+        {!preview && (
+          <div className="boardfoot">
+            <div className="toolgroup">
+              <button
+                title="Уменьшить"
+                onClick={() => setZoom(Math.max(0.5, zoom - 0.1))}
+              >
+                <Minus />
+              </button>
+              <span>{Math.round(zoom * 100)}%</span>
+              <button
+                title="Увеличить"
+                disabled={zoom >= 1.5}
+                onClick={() => setZoom(Math.min(1.5, zoom + 0.1))}
+              >
+                <Plus />
+              </button>
+              <button
+                title="Вписать план"
+                onClick={() => {
+                  setZoom(1);
+                  adjustOrbit(editorOrbit.angle, editorOrbit.tilt);
+                }}
+              >
+                <Maximize />
+              </button>
+            </div>
           </div>
-        </div>}
+        )}
       </div>
-      {!preview && <div className={"planstatus " + (fault ? "danger" : "")}>
-        {fault ? <TriangleAlert /> : <ShieldCheck />}
-        <span>
-          {pin
-            ? p.pins.find((n) => n.id === pin)?.text
-            : comment
-              ? "Кликните по плану, чтобы оставить заметку"
-              : fault || "Свободные проходы · конфликтов нет"}
-        </span>
-      </div>}
-      {!preview && <div className="planlegend">
-        <span>
-          <i className="dot sage" />К закупке
-        </span>
-        <span>
-          <i className="dot tan" />
-          Имеющаяся мебель
-        </span>
-        <span className="ml-auto">
-          {chosen ? "Выбран 1 объект" : "Размеры в см"}
-        </span>
-      </div>}
+
+      {!preview && (
+        <div className={"planstatus " + (fault ? "danger" : "")}>
+          {fault ? <TriangleAlert /> : <ShieldCheck />}
+          <span>
+            {pin
+              ? p.pins.find((n) => n.id === pin)?.text
+              : comment
+                ? "Кликните по плану, чтобы оставить заметку"
+                : fault || "Свободные проходы · конфликтов нет"}
+          </span>
+        </div>
+      )}
+
+      {!preview && (
+        <div className="planlegend">
+          <span>
+            <i className="dot sage" />К закупке
+          </span>
+          <span>
+            <i className="dot tan" />
+            Имеющаяся мебель
+          </span>
+          <span className="ml-auto">
+            {chosen ? "Выбран 1 объект" : "Размеры в см"}
+          </span>
+        </div>
+      )}
     </section>
   );
 }
