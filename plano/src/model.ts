@@ -17,6 +17,7 @@ export type Product = {
   imported?: boolean;
   furnitureType?: string;
   demoShape?: "rug" | "tv" | "nightstand" | "plant" | "dresser" | "bed" | "bench" | "generic";
+  color?: string;
 };
 export type Item = Product & {
   fixed?: boolean;

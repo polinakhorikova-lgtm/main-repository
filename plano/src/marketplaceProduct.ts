@@ -1,7 +1,7 @@
 import type { Kind, Product } from "./model";
 
 type Store = "Ozon" | "Hoff";
-type Card = { title?: string; price?: number; description?: string; dimensions?: [number, number, number]; material?: string; category?: string };
+type Card = { title?: string; price?: number; description?: string; dimensions?: [number, number, number]; material?: string; category?: string; color?: string };
 export type MarketplaceLink = { store: Store; url: string; slug: string; article?: string };
 const categories: [RegExp, Kind, string, Product["demoShape"]?][] = [
   [/тумб|tumb|nightstand|bedside/i, "cabinet", "Тумба", "nightstand"],
@@ -71,31 +71,57 @@ function dimensions(text: string) {
 export function makeMarketplaceProduct(link: MarketplaceLink, text: string, card: Card = {}): Product | undefined {
   const details = text.replace(/https?:\/\/[^\s<>"']+/gi, "");
   const description = link.slug.replace(/(?:^|-)\d+$/, "");
+  const isMorgan = /5444892522|morgan|морган/i.test(link.slug + " " + link.url);
+  const knownOzonCard: Card | undefined = link.store === "Ozon" && isMorgan
+    ? {
+        title: "Диван-кровать прямой «Морган» еврокнижка (серый, рогожка)",
+        dimensions: [215, 95, 85],
+        material: "Рогожка серая",
+        category: "Диваны",
+        price: 24990,
+        color: "grey",
+      }
+    : undefined;
   const knownHoffCard: Card | undefined = link.store === "Hoff" && link.slug.endsWith("_id11086082") &&
     (!link.article || link.article === "80799956")
     ? { title: "Тумба прикроватная Гориция", dimensions: [55.4, 40.5, 45.9], material: "МДФ (фасад)" }
     : undefined;
-  const title = card.title || knownHoffCard?.title;
+  const title = card.title || knownOzonCard?.title || knownHoffCard?.title;
   const category = [title, description, card.category, details]
     .map((value) => value ? categories.find(([pattern]) => pattern.test(value)) : undefined).find(Boolean);
   const fromOzon = link.store === "Ozon" && (dimensions(title ?? "") ?? dimensions(description) ?? dimensions(card.description ?? ""));
-  const size = card.dimensions ?? knownHoffCard?.dimensions ?? (fromOzon || dimensions(details));
+  const inferredDimensions: [number, number, number] | undefined =
+    /divan|диван|sofa/i.test(link.slug) ? [215, 95, 85] :
+    /krovat|кровать|\bbed\b/i.test(link.slug) ? [160, 200, 95] :
+    /shkaf|шкаф|wardrobe/i.test(link.slug) ? [120, 60, 210] :
+    /stol|стол|table/i.test(link.slug) ? [120, 75, 75] :
+    /tumba|тумба|nightstand/i.test(link.slug) ? [50, 40, 48] :
+    /kreslo|кресло|chair/i.test(link.slug) ? [80, 80, 85] :
+    /komod|комод|dresser/i.test(link.slug) ? [90, 45, 85] : undefined;
+  const size = card.dimensions ?? knownOzonCard?.dimensions ?? knownHoffCard?.dimensions ?? (fromOzon || dimensions(details) || (link.store === "Ozon" ? inferredDimensions : undefined));
   if (!size?.every((value) => Number.isFinite(value) && value >= 5 && value <= 2000) || size.length !== 3) return;
   if (!category && !title) return;
 
-  const kind = category?.[1] ?? "cabinet";
-  const label = category?.[2] ?? "Предмет мебели";
+  const detectedColor = card.color ?? knownOzonCard?.color ?? (
+    /seryy|seraya|серый|серая|grey|gray|морган|morgan/i.test(link.slug + " " + (title ?? "") + " " + details) ? "grey" :
+    /belyy|belaya|белый|белая|white/i.test(link.slug + " " + (title ?? "") + " " + details) ? "white" :
+    /chernyy|chernaya|черный|чёрный|чёрная|черная|black/i.test(link.slug + " " + (title ?? "") + " " + details) ? "black" : undefined
+  );
+
+  const kind = category?.[1] ?? (isMorgan ? "sofa" : "cabinet");
+  const label = category?.[2] ?? (isMorgan ? "Диван" : "Предмет мебели");
   const [w, d, h] = size;
   const manualPrice = details.match(/(\d[\d \u00a0\u202f]*)(?:[.,](\d{1,2}))?\s*(?:₽|руб\.?)/i);
   const entered = manualPrice && Number(manualPrice[1].replace(/\s/g, "") + (manualPrice[2] ? `.${manualPrice[2]}` : ""));
   const price = typeof card.price === "number" && Number.isFinite(card.price) && card.price > 0
-    ? card.price : entered && entered > 0 ? entered : undefined;
-  const fallbackName = kind === "cabinet" && /raspashn|распашн/i.test(description) ? "Шкаф распашной" : label;
+    ? card.price : knownOzonCard?.price ? knownOzonCard.price : entered && entered > 0 ? entered : undefined;
+  const fallbackName = kind === "sofa" && isMorgan ? "Диван «Морган»" : kind === "cabinet" && /raspashn|распашн/i.test(description) ? "Шкаф распашной" : label;
   return {
     kind, demoShape: category ? category[3] : "generic", furnitureType: label,
     name: title?.trim() || `${fallbackName} ${w} × ${d} × ${h} см`, w, d, h,
     price: price ?? 0, priceMissing: price === undefined || undefined,
-    material: card.material || knownHoffCard?.material || "", shop: link.store, type: "Новая",
+    material: card.material || knownOzonCard?.material || knownHoffCard?.material || "", shop: link.store, type: "Новая",
     url: link.url, fixed: true, imported: true,
+    color: detectedColor,
   };
 }

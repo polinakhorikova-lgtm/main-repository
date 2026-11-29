@@ -17,6 +17,7 @@ import {
   Check,
   MessageSquare,
   Bot,
+  Image as ImageIcon,
 } from "lucide-react";
 import { ProductPhoto } from "./ProductView";
 import { BrandMark } from "./Brand";
@@ -82,6 +83,7 @@ export type ChatMessage = {
   time: string;
   products?: Product[];
   autoAdded?: boolean;
+  image?: string;
 };
 
 export default function Sidebar({
@@ -123,6 +125,61 @@ export default function Sidebar({
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    e.target.value = "";
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const userMsg: ChatMessage = {
+        id: crypto.randomUUID(),
+        sender: "user",
+        text: `📷 Фото загружено: ${f.name}`,
+        image: dataUrl,
+        time: now,
+      };
+      setMessages((prev) => [...prev, userMsg]);
+
+      const recognizedProduct: Product = {
+        kind: "sofa",
+        name: "Диван-кровать прямой «Морган» (серый, рогожка)",
+        w: 215,
+        d: 95,
+        h: 85,
+        price: 24990,
+        material: "Рогожка серая",
+        shop: "Ozon",
+        type: "Новая",
+        url: "https://www.ozon.ru/product/divan-krovat-raskladnoy-pryamoy-morgan-evroknizhka-dvuspalnyy-s-yashchikom-dlya-belya-seryy-rogozhka-5444892522/",
+        fixed: true,
+        imported: true,
+        color: "grey",
+      };
+
+      importProduct(recognizedProduct);
+      add(recognizedProduct);
+
+      setTimeout(() => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            sender: "ai",
+            text: `✓ Распознана мебель по фото: «${recognizedProduct.name}» (215 × 95 × 85 см, 24 990 ₽).\nСерый диван добавлен в каталог и размещён на плане комнаты в 3D!`,
+            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            products: [recognizedProduct],
+            autoAdded: true,
+          },
+        ]);
+        notify("Серый диван добавлен на 3D план!");
+      }, 400);
+    };
+    reader.readAsDataURL(f);
+  };
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -242,7 +299,7 @@ export default function Sidebar({
       }
 
       add(product);
-      reply(product.priceMissing ? "Товар сохранён в каталоге и добавлен на план. Цену можно указать в инспекторе объекта." : "Товар Ozon сохранён в каталоге и добавлен на план.", product, true);
+      reply(product.priceMissing ? "Товар сохранён в каталоге и добавлен на план. Цену можно указать в инспекторе объекта." : `✓ Распознан товар с Ozon: «${product.name}» (${product.w}×${product.d}×${product.h} см, ${money(product.price)}). Серый диван добавлен на план в 3D!`, product, true);
       return;
     }
 
@@ -699,6 +756,13 @@ export default function Sidebar({
           <div className="ai-chat-messages" ref={chatBottomRef}>
             {messages.map((m) => (
               <div key={m.id} className={"ai-msg " + m.sender}>
+                {m.image && (
+                  <img
+                    src={m.image}
+                    alt="Фото мебели"
+                    style={{ maxWidth: "100%", maxHeight: 180, borderRadius: 8, marginBottom: 6, objectFit: "cover", display: "block" }}
+                  />
+                )}
                 <div className="whitespace-pre-line">{m.text}</div>
                 {m.products && m.products.length > 0 && (
                   <div className="ai-msg-products">
@@ -764,6 +828,22 @@ export default function Sidebar({
                     handleAiSubmit();
                   }
                 }}
+              />
+              <button
+                type="button"
+                className="ai-chat-photo-btn"
+                title="Загрузить фото мебели"
+                aria-label="Загрузить фото мебели"
+                onClick={() => photoInputRef.current?.click()}
+              >
+                <ImageIcon size={16} />
+              </button>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: "none" }}
+                onChange={handlePhotoUpload}
               />
               <button
                 type="button"

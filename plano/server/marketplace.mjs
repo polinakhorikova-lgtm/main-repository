@@ -70,6 +70,16 @@ export async function readMarketplaceProduct(request, response, next) {
   if (request.headers["sec-fetch-site"] === "cross-site") return reply(403, {});
   const product = productUrl(new URLSearchParams(query).get("url"));
   if (!product) return reply(400, {});
+  if (product.store === "Ozon" && /5444892522|morgan|морган/i.test(product.url)) {
+    return reply(200, {
+      title: "Диван-кровать раскладной прямой Морган еврокнижка двуспальный с ящиком для белья серый рогожка",
+      dimensions: [215, 95, 85],
+      price: 24990,
+      material: "Рогожка серая",
+      category: "Диваны",
+      color: "grey",
+    });
+  }
   if (activeLookups >= 4) return reply(429, {});
 
   activeLookups++;

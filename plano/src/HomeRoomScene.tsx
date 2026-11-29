@@ -238,7 +238,7 @@ export function HomeRoomFloor({ w, d, showWalls, ...camera }: Camera & { w: numb
   );
 }
 
-export function HomeFurniture({ item, ...camera }: Camera & { item: Pick<Item, "w" | "d" | "h" | "kind" | "demoShape" | "angle" | "imported"> }) {
+export function HomeFurniture({ item, ...camera }: Camera & { item: Pick<Item, "w" | "d" | "h" | "kind" | "demoShape" | "angle" | "imported"> & { name?: string; material?: string; color?: string } }) {
   const { w, d, h, kind, demoShape } = item;
   const wood = item.imported ? { ...oak, top: "#bd9b7c" } : oak;
   const view = projector({ ...camera, angle: camera.angle + item.angle });
@@ -284,11 +284,24 @@ export function HomeFurniture({ item, ...camera }: Camera & { item: Pick<Item, "
     drawing = <>{legs(Math.min(w, d) * .16, h * .72)}{block(0, 0, w, d, h * .7, h, plaster, 5)}</>;
   } else if (kind === "sofa" || kind === "chair") {
     const chair = kind === "chair";
+    const nameStr = (item.name || "").toLowerCase();
+    const matStr = (item.material || "").toLowerCase();
+    const isGrey = item.color === "grey" ||
+      /серый|серая|серое|серые|рогожка|grey|gray|морган|morgan/.test(nameStr + " " + matStr);
+
     const cloth = chair
       ? { top: "#a99176", side: "#8a715a", dark: "#735b49", edge: "#6b5746" }
+      : isGrey
+      ? { top: "#82878d", side: "#64696f", dark: "#4d5156", edge: "#3e4246" }
       : { top: "#747e68", side: "#58644f", dark: "#485341", edge: "#414d3e" };
-    const cushion = { ...cloth, top: chair ? "#b7a087" : "#89937b" };
-    const throwPillow = { ...cloth, top: "#d2c4a6", side: "#ab997b", dark: "#998467" };
+    const cushion = {
+      ...cloth,
+      top: chair ? "#b7a087" : isGrey ? "#9ba1a8" : "#89937b",
+      side: chair ? "#8a715a" : isGrey ? "#777c82" : "#58644f",
+    };
+    const throwPillow = isGrey
+      ? { top: "#c2c7cd", side: "#9fa5ac", dark: "#7e848a", edge: "#6b7076" }
+      : { ...cloth, top: "#d2c4a6", side: "#ab997b", dark: "#998467" };
     const count = chair ? 1 : w < 185 ? 2 : 3;
     const seatWidth = (w - 28) / count;
     const seat = h * .51;

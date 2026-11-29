@@ -951,4 +951,20 @@ header .navdivider {
   border-color: #e2a6a1;
   color: #b22d25;
 }
+.ai-chat-photo-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: #eef2ea;
+  border: 1px solid #d0d7cb;
+  border-radius: 7px;
+  color: #374335;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ai-chat-photo-btn:hover {
+  background: #e2e8dc;
+  color: #1f251c;
+}
 

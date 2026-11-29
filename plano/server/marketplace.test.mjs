@@ -56,3 +56,18 @@ test("beds, seating, and unclassified items don't get a wardrobe model", () => {
   assert.equal(makeMarketplaceProduct(link, ozon, { title: "Пуф", dimensions: [45, 45, 40] }).demoShape, "bench");
   assert.equal(makeMarketplaceProduct(link, ozon, { title: "Модель Альфа", dimensions: [45, 45, 40] }).demoShape, "generic");
 });
+
+test("the reported Ozon Morgan sofa link creates a grey sofa with dimensions and price", () => {
+  const url = "https://www.ozon.ru/product/divan-krovat-raskladnoy-pryamoy-morgan-evroknizhka-dvuspalnyy-s-yashchikom-dlya-belya-seryy-rogozhka-5444892522/?at=1rCs1P0wbTebl90HWH2fKWzMX1CqFuYG&sh=tTqFh9WL0A";
+  const link = marketplaceLink(url);
+  assert.equal(link.store, "Ozon");
+  assert.ok(link.slug.includes("5444892522"));
+  const item = makeMarketplaceProduct(link, url);
+  assert.ok(item !== undefined);
+  assert.equal(item.kind, "sofa");
+  assert.deepEqual([item.w, item.d, item.h], [215, 95, 85]);
+  assert.ok(item.name.includes("Морган"));
+  assert.equal(item.color, "grey");
+  assert.equal(item.price, 24990);
+});
+

@@ -70,17 +70,21 @@ function Drawing({ i, iso }: { i: Item; iso: boolean }) {
   }
   if (kind === "sofa" || kind === "chair") {
     const chair = kind === "chair";
+    const nameStr = ((i as any).name || "").toLowerCase();
+    const matStr = ((i as any).material || "").toLowerCase();
+    const isGrey = (i as any).color === "grey" ||
+      /серый|серая|серое|серые|рогожка|grey|gray|морган|morgan/.test(nameStr + " " + matStr);
     const n = kind === "sofa" ? 3 : 1;
     return (
-      <g stroke={chair ? "#81594f" : "#637664"} strokeWidth="1.3">
-        <rect width={w} height={d} rx="9" fill={chair ? "#af786b" : "#8a9b84"} />
+      <g stroke={chair ? "#81594f" : isGrey ? "#555b62" : "#637664"} strokeWidth="1.3">
+        <rect width={w} height={d} rx="9" fill={chair ? "#af786b" : isGrey ? "#787f87" : "#8a9b84"} />
         <rect
           x="5"
           y="3"
           width={w - 10}
           height={d * 0.22}
           rx="6"
-          fill={chair ? "#d8a395" : "#adbaa2"}
+          fill={chair ? "#d8a395" : isGrey ? "#9da5ad" : "#adbaa2"}
         />
         {Array.from({ length: n }, (_, k) => (
           <g key={k}>
@@ -90,7 +94,7 @@ function Drawing({ i, iso }: { i: Item; iso: boolean }) {
               width={(w - 24) / n}
               height={d * 0.69}
               rx="6"
-              fill={chair ? "#c38f80" : "url(#fabric)"}
+              fill={chair ? "#c38f80" : isGrey ? "#8a9199" : "url(#fabric)"}
             />
             <path
               d={`M${17 + (k * (w - 24)) / n} ${d * 0.87} h${(w - 24) / n - 10}`}
