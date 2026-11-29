@@ -10,7 +10,7 @@ import {
   Camera,
   Trash2,
 } from "lucide-react";
-import { maxRoomSize, minimumRoomSide, size, type Item, type Project } from "./model";
+import { outsideWallMessage, maxRoomSize, minimumRoomSide, size, type Item, type Project } from "./model";
 import { demoRise, HomeFurniture, HomeRoomFloor } from "./HomeRoomScene";
 import { rotateOnPlan } from "./geometry/rotateOnPlan";
 import { DEFAULT_DETECTED_ROOMS } from "./planBlueprint";
@@ -18,6 +18,7 @@ import { DEFAULT_DETECTED_ROOMS } from "./planBlueprint";
 type Props = {
   p: Project;
   preview?: boolean;
+  creating?: boolean;
   patch?: (u: Partial<Project>) => void;
   selected: string;
   select: (id: string) => void;
@@ -155,6 +156,7 @@ function Drawing({ i, iso }: { i: Item; iso: boolean }) {
 export default function Plan({
   p,
   preview = false,
+  creating = false,
   patch,
   selected,
   select,
@@ -173,10 +175,14 @@ export default function Plan({
     [zones, setZones] = useState(false),
     [zoom, setZoom] = useState(preview ? 1.25 : 1),
     [pin, setPin] = useState(""),
-    [outlet, setOutlet] = useState<number | null>(null),
-    [actionWarning, setActionWarning] = useState(""),
-    [showPlanOverlayIn2D, setShowPlanOverlayIn2D] = useState(false),
-    [showPlanOverlayIn3D, setShowPlanOverlayIn3D] = useState(false);
+    [outlet, setOutlet] = useState<number | null>(null);
+
+  const createDialog = useRef<HTMLDialogElement>(null);
+  const [uploadError, setUploadError] = useState("");
+  useEffect(() => {
+    if (creating) createDialog.current?.showModal();
+    else createDialog.current?.close();
+  }, [creating]);
 
   const planFileRef = useRef<HTMLInputElement>(null);
   const floorplanRef = useRef<SVGSVGElement>(null);
@@ -190,15 +196,25 @@ export default function Plan({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
+    setUploadError("");
+    reader.onerror = () => {
+      const message = "Не удалось прочитать файл. Попробуйте другое фото.";
+      if (creating) setUploadError(message);
+      else notify?.(message);
+    };
     reader.onload = () => {
       const dataUrl = reader.result as string;
       patch?.({
         planImage: dataUrl,
         planImageOpacity: 0.65,
         source: "План застройщика",
-        rooms: p.rooms && p.rooms.length > 0 ? p.rooms : DEFAULT_DETECTED_ROOMS,
+        rooms: creating ? p.rooms : p.rooms?.length ? p.rooms : DEFAULT_DETECTED_ROOMS,
       });
-      notify?.("Чертёж застройщика загружен · 6 зон квартиры");
+      if (creating) {
+        setIso(false);
+        createDialog.current?.close();
+      }
+      notify?.("План застройщика загружен");
     };
     reader.readAsDataURL(file);
     e.target.value = "";
@@ -259,7 +275,7 @@ export default function Plan({
   const { w, d } = p,
     door = Math.min(86, w - 30, d),
     chosen = p.items.find((i) => i.id === selected),
-    fault = actionWarning || problems[selected] || Object.values(problems)[0],
+    fault = Object.values(problems).find(message => message === outsideWallMessage),
     unit = Math.max(1, Math.max(w, d) / 420),
     pad = 48 * unit;
 
@@ -508,7 +524,6 @@ export default function Plan({
   const rotateItem = (item: Item) => {
     if (item.locked || comment) return;
     const next = rotateOnPlan(item, p);
-    setActionWarning(next ? "" : "Для поворота не хватает места в комнате");
     if (next) change(item.id, next);
   };
 
@@ -557,24 +572,12 @@ export default function Plan({
           y="-3"
           width={w + 6}
           height={d + 6}
-          fill="url(#floor)"
+          fill="url(#timber)"
           stroke="#202020"
           strokeWidth="7"
         />
       )}
 
-      {((!iso && showPlanOverlayIn2D) || (iso && showPlanOverlayIn3D)) && p.planImage && (
-        <image
-          href={p.planImage}
-          x="0"
-          y="0"
-          width={w}
-          height={d}
-          preserveAspectRatio="none"
-          opacity={p.planImageOpacity ?? (iso ? 0.25 : 0.45)}
-          style={{ pointerEvents: "none" }}
-        />
-      )}
 
       <path d={`M24 ${d}h${door}`} stroke="white" strokeWidth="9" />
       <path
@@ -617,7 +620,6 @@ export default function Plan({
                 e.stopPropagation();
                 setOutlet(null);
                 select(i.id);
-                setActionWarning("");
                 if (i.locked) return;
                 const at = point(e);
                 drag.current = { id: i.id, x: at.x, y: at.y, ox: i.x, oy: i.y };
@@ -672,7 +674,7 @@ export default function Plan({
                 </text>
               </g>}
 
-              {active && !i.locked && !comment && (
+              {active && !comment && (
                 <>
                   <g
                     transform={`translate(${s.w + 2} -2)`}
@@ -748,6 +750,16 @@ export default function Plan({
 
   return (
     <section className={preview ? "plan panel sf-home-room" : "plan panel"}>
+      {creating && (
+        <dialog ref={createDialog} className="create-plan-dialog" aria-labelledby="create-plan-title"
+          onClose={() => { if (location.hash === "#create") location.replace("#planner"); }}>
+          <h2 id="create-plan-title">Создать комнату</h2>
+          <p>Загрузите фото плана застройщика, чтобы сохранить его в проекте.</p>
+          <label>Фото плана<input type="file" accept="image/*" onChange={handlePlanFileChange} /></label>
+          {uploadError && <p role="alert">{uploadError}</p>}
+          <button type="button" onClick={() => createDialog.current?.close()}>Продолжить без фото</button>
+        </dialog>
+      )}
       {!preview && (
         <div className="panelhead">
           <h2>
@@ -758,6 +770,8 @@ export default function Plan({
               <button
                 key={String(v)}
                 className={iso === v ? "active" : ""}
+                aria-pressed={iso === v}
+                title={v ? "Объёмный вид комнаты" : "Вид комнаты сверху"}
                 onClick={() => setIso(v)}
               >
                 {v ? <Box /> : <Layers2 />}
@@ -821,24 +835,6 @@ export default function Plan({
                 }}
               >
                 <Trash2 size={14} /> Убрать чертёж
-              </button>
-            )}
-            {!iso && p.planImage && (
-              <button
-                className={"zonebutton " + (showPlanOverlayIn2D ? "on" : "")}
-                title={showPlanOverlayIn2D ? "Скрыть чертёж в 2D" : "Показать чертёж в 2D"}
-                onClick={() => setShowPlanOverlayIn2D(!showPlanOverlayIn2D)}
-              >
-                {showPlanOverlayIn2D ? "Чертёж: Виден" : "Чертёж: Скрыт"}
-              </button>
-            )}
-            {iso && p.planImage && (
-              <button
-                className={"zonebutton " + (showPlanOverlayIn3D ? "on" : "")}
-                title={showPlanOverlayIn3D ? "Скрыть чертёж застройщика в 3D" : "Отобразить чертёж застройщика на полу в 3D"}
-                onClick={() => setShowPlanOverlayIn3D(!showPlanOverlayIn3D)}
-              >
-                {showPlanOverlayIn3D ? "Скрыть чертёж в 3D" : "Чертёж в 3D"}
               </button>
             )}
           </div>
@@ -1029,14 +1025,13 @@ export default function Plan({
 
       </div>
 
-      {!preview && (
+      {!preview && (fault || pin || comment) && (
         <div className={"planstatus " + (fault ? "danger" : "")} role="status">
           {fault ? <TriangleAlert /> : <ShieldCheck />}
           <span>
             {fault && <span className="block">{fault}</span>}
             {pin && p.pins.find((n) => n.id === pin)?.text}
             {!pin && comment && "Кликните по плану, чтобы оставить заметку"}
-            {!fault && !pin && !comment && "Свободные проходы · конфликтов нет"}
           </span>
         </div>
       )}

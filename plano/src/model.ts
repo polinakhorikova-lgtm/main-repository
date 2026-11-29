@@ -167,17 +167,6 @@ export const makeItem = (p: Product, x: number, y: number): Item => ({
 import { DEFAULT_DETECTED_ROOMS, createSampleDeveloperPlan } from "./planBlueprint";
 
 export function demo(): Project {
-  const cabinet = {
-    ...makeItem(catalog[3], 365, 95),
-    w: 120,
-    d: 55,
-    angle: 90,
-    name: "Шкаф «Линеа»",
-    owned: true,
-    locked: true,
-    price: 0,
-    source: "Имеющаяся",
-  };
   return {
     name: "Гостиная",
     w: 420,
@@ -193,7 +182,6 @@ export function demo(): Project {
     items: [
       makeItem(catalog[0], 60, 0),
       makeItem(catalog[1], 108, 166),
-      cabinet,
     ],
     planImage: createSampleDeveloperPlan(),
     planImageOpacity: 0.65,
@@ -213,12 +201,14 @@ export function minimumRoomSide(p: Project, side: "w" | "d") {
     minRoomSize,
   ));
 }
+export const outsideWallMessage = "Предмет выходит за стену";
+
 export function issues(p: Project) {
   const problems: Record<string, string> = {};
   for (const a of p.items) {
     const { w, d } = size(a);
     if (a.x < 0 || a.y < 0 || a.x + w > p.w || a.y + d > p.d) {
-      problems[a.id] = "Предмет выходит за стену";
+      problems[a.id] = outsideWallMessage;
       continue;
     }
     if(a.h>p.h){problems[a.id]="Предмет выше потолка";continue;}
@@ -308,7 +298,7 @@ function normalize(p: Project): Project {
     purpose: text(p.purpose),
     person: text(p.person),
     article: text(p.article),
-    items: p.items.map((i) => {
+    items: p.items.filter((i) => i.name !== "Шкаф «Линеа»").map((i) => {
       const c =
         !i.owned && !i.imported && catalog.find((c) => c.kind === i.kind && c.name === i.name);
       return {
@@ -346,7 +336,7 @@ function normalize(p: Project): Project {
           h: typeof r.h === "number" && r.h > 0 ? r.h : 270,
           area: text(r.area),
           purpose: text(r.purpose),
-          items: Array.isArray(r.items) ? r.items : undefined,
+          items: Array.isArray(r.items) ? r.items.filter((i: any) => i.name !== "Шкаф «Линеа»") : undefined,
           pins: Array.isArray(r.pins) ? r.pins : undefined,
         }))
       : undefined,
@@ -382,6 +372,19 @@ export function stored(): Project | null {
 export function load(): Project {
   return readShared().project ?? stored() ?? demo();
 }
+export function purchaseLink(item: Item): string {
+  try {
+    const url = new URL(item.url);
+    return ["https:", "http:"].includes(url.protocol) ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+export function purchaseShop(item: Item): string {
+  return item.shop?.trim() || item.supplier?.trim() || (item.owned ? "Собственная мебель" : "Не указан");
+}
+
 export function csv(p: Project, sample = false) {
   const rows: (string | number)[][] = [
     ["Проект", p.name || "Гостиная"],
@@ -399,6 +402,7 @@ export function csv(p: Project, sample = false) {
       ["Статья бюджета", p.article],
     );
   rows.push([
+    "№ позиции",
     "Группа",
     "Название",
     "Ширина, см",
@@ -406,10 +410,13 @@ export function csv(p: Project, sample = false) {
     "Высота, см",
     "Цена, ₽",
     "Источник",
+    "Магазин",
+    "Ссылка",
     ...(p.tender ? ["Поставщик", "Ссылка на КП", "Обоснование"] : []),
   ]);
-  p.items.forEach((i) =>
+  p.items.forEach((i, index) =>
     rows.push([
+      index + 1,
       i.owned ? "Имеющаяся мебель" : "К закупке",
       i.name,
       i.w,
@@ -417,6 +424,8 @@ export function csv(p: Project, sample = false) {
       i.h,
       i.owned ? 0 : i.priceMissing ? "Цена не указана" : i.price,
       i.source,
+      purchaseShop(i),
+      purchaseLink(i),
       ...(p.tender ? [i.supplier, i.quote, i.reason] : []),
     ]),
   );

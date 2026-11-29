@@ -25,12 +25,15 @@ import {
   Moon,
   Sun,
 } from "lucide-react";
+import qrcode from "qrcode-generator";
 import Sidebar from "./Sidebar";
 import ProjectSync, { type ProjectConnection } from './ProjectSync';
 import Plan from "./Plan";
 import Estimate from "./Estimate";
 import {
   csv,
+  purchaseShop,
+  purchaseLink,
   demo,
   issues,
   key,
@@ -46,6 +49,7 @@ import {
   type DetectedRoom,
 } from "./model";
 import "./style.css";
+import { DEFAULT_DETECTED_ROOMS } from "./planBlueprint";
 import HomePage from "./HomePage";
 import Brand from "./Brand";
 import "./atelier.css";
@@ -81,7 +85,7 @@ function App() {
       return false;
     }
   });
-  const isPlanner = hash === "#planner" || hash.startsWith("#plan=");
+  const isPlanner = hash === "#create" || hash === "#planner" || hash.startsWith("#plan=");
   useLayoutEffect(() => {
     const theme = dark ? "dark" : "light";
     document.documentElement.dataset.theme = theme;
@@ -107,24 +111,54 @@ function App() {
     </button>
   );
   return isPlanner
-    ? <Planner key={hash.startsWith("#plan=") ? hash : "#planner"} themeToggle={themeToggle} />
+    ? <Planner creating={hash === "#create"} key={hash.startsWith("#plan=") ? hash : "#planner"} themeToggle={themeToggle} />
     : <HomePage themeToggle={themeToggle} />;
 }
 
-function Planner({ themeToggle }: { themeToggle: ReactNode }) {
+function withRoomList(project: Project): Project {
+  if (project.rooms?.length) {
+    const previous = project.rooms.find(room => room.id === "room-current" && room.name === "Новая комната");
+    if (!previous) return project;
+    return {
+      ...project,
+      name: project.name === previous.name ? "Детская" : project.name,
+      rooms: project.rooms.map(room => room === previous ? { ...room, name: "Детская" } : room),
+    };
+  }
+  const name = !project.name || project.name === "Новая комната" ? "Детская" : project.name;
+  const matchingRoom = DEFAULT_DETECTED_ROOMS.find(room => room.name === name);
+  const current = {
+    id: matchingRoom?.id ?? "room-current",
+    name, w: project.w, d: project.d, h: project.h,
+    items: project.items, pins: project.pins,
+  };
+  return {
+    ...project,
+    name,
+    selectedRoomId: current.id,
+    rooms: [current, ...DEFAULT_DETECTED_ROOMS.filter(room => room.id !== current.id && room.id !== "room-living")],
+  };
+}
+
+function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: boolean }) {
   const [boot] = useState(() => {
       const shared = readShared();
       const saved = stored();
       return {
+        previousRoomKey: creating && saved ? key + "-before-create-" + crypto.randomUUID() : null,
         shared: shared.project,
         broken: shared.broken,
         saved,
         sample:
-          !shared.project &&
+          !creating && !shared.project &&
           (!saved || Boolean(localStorage.getItem(sampleKey))),
       };
     }),
-    [p, setP] = useState<Project>(() => boot.shared ?? boot.saved ?? demo()),
+    [p, setP] = useState<Project>(() => withRoomList(creating ? {
+      name: "Детская", w: 420, d: 340, h: 275, budget: 80000,
+      source: "Ручной ввод", tender: false, purpose: "", person: "", article: "",
+      items: [], pins: [],
+    } : boot.shared ?? boot.saved ?? demo())),
     [sample, setSample] = useState(boot.sample),
     [copy, setCopy] = useState<"shared" | "broken" | null>(
       boot.shared ? "shared" : boot.broken ? "broken" : null,
@@ -140,12 +174,15 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
     [serverProject, setServerProject] = useState<ProjectConnection>(),
     [tab, setTab] = useState("План");
   useEffect(() => {
-    if (copy === "shared" && !kept) return;
+    if (creating || (copy === "shared" && !kept)) return;
     try {
       if (serverProject) {
         localStorage.setItem(serverProject.target.key, JSON.stringify({ revision: serverProject.revision, project: p }));
         setSaved(true);
         return;
+      }
+      if (boot.previousRoomKey && !localStorage.getItem(boot.previousRoomKey)) {
+        localStorage.setItem(boot.previousRoomKey, JSON.stringify(boot.saved));
       }
       localStorage.setItem(key, JSON.stringify(p));
       if (sample) localStorage.setItem(sampleKey, "1");
@@ -154,7 +191,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
     } catch {
       setSaved(false);
     }
-  }, [p, sample, copy, kept, serverProject]);
+  }, [creating, boot, p, sample, copy, kept, serverProject]);
   useEffect(() => {
     if (!location.hash.startsWith("#plan=")) return;
     if (copy === "shared" && !kept) return;
@@ -217,11 +254,13 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
       return { ...previous, items: [...previous.items, { ...a, x, y, angle: rotate ? 90 : 0 }] };
     });
     select(a.id);
-    setTab("План");
-    if (window.matchMedia("(max-width: 800px)").matches)
-      requestAnimationFrame(() =>
-        document.querySelector(".workspace")?.scrollIntoView({ block: "start" }),
-      );
+    if (tab !== "Каталог") {
+      setTab("План");
+      if (window.matchMedia("(max-width: 800px)").matches)
+        requestAnimationFrame(() =>
+          document.querySelector(".workspace")?.scrollIntoView({ block: "start" }),
+        );
+    }
     notify("Добавлено на план · " + a.name);
     return true;
   }
@@ -239,7 +278,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
   }
   function restoreMine() {
     const saved = stored();
-    setP(saved ?? demo());
+    setP(withRoomList(saved ?? demo()));
     setSample(!saved || Boolean(localStorage.getItem(sampleKey)));
     setCopy(null);
     setKept(false);
@@ -251,7 +290,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
       const currentId = prev.selectedRoomId || prev.rooms?.find((r) => r.name === (prev.name || "Гостиная"))?.id;
       const updatedRooms = (prev.rooms || []).map((r) => {
         if (r.id === currentId || r.name === (prev.name || "Гостиная")) {
-          return { ...r, items: prev.items, pins: prev.pins };
+          return { ...r, w: prev.w, d: prev.d, h: prev.h, items: prev.items, pins: prev.pins };
         }
         return r;
       });
@@ -326,6 +365,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
   function exportExcel() {
     setExp(false);
     const total = p.items.reduce((s, i) => s + (i.owned ? 0 : i.price), 0);
+    const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const priceTotalLabel = p.items.some((i) => !i.owned && i.priceMissing) ? "Итого по известным ценам" : "Итого к закупке";
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <?mso-application progid="Excel.Sheet"?>
@@ -359,11 +399,12 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
    <Column ss:Width="90"/>
    <Column ss:Width="110"/>
    <Column ss:Width="110"/>
+   <Column ss:Width="200"/>
    <Row>
-    <Cell ss:MergeAcross="6" ss:StyleID="Title"><Data ss:Type="String">Смета комплектации — ${p.name || "Комната"} (${p.w} × ${p.d} см)</Data></Cell>
+    <Cell ss:MergeAcross="7" ss:StyleID="Title"><Data ss:Type="String">Смета комплектации — ${escapeXml(p.name || "Комната")} (${p.w} × ${p.d} см)</Data></Cell>
    </Row>
    <Row>
-    <Cell ss:MergeAcross="6"><Data ss:Type="String">Бюджет: ${p.budget.toLocaleString("ru-RU")} ₽ | ${priceTotalLabel}: ${total.toLocaleString("ru-RU")} ₽</Data></Cell>
+    <Cell ss:MergeAcross="7"><Data ss:Type="String">Бюджет: ${p.budget.toLocaleString("ru-RU")} ₽ | ${priceTotalLabel}: ${total.toLocaleString("ru-RU")} ₽</Data></Cell>
    </Row>
    <Row ss:Index="4" ss:StyleID="Header">
     <Cell><Data ss:Type="String">№</Data></Cell>
@@ -373,6 +414,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
     <Cell><Data ss:Type="String">Материал</Data></Cell>
     <Cell><Data ss:Type="String">Магазин / Источник</Data></Cell>
     <Cell><Data ss:Type="String">Цена</Data></Cell>
+    <Cell><Data ss:Type="String">Ссылка</Data></Cell>
    </Row>
    ${p.items.map((it, idx) => `
    <Row>
@@ -380,9 +422,10 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
     <Cell><Data ss:Type="String">${it.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</Data></Cell>
     <Cell><Data ss:Type="String">${it.furnitureType || it.kind}</Data></Cell>
     <Cell><Data ss:Type="String">${it.w} × ${it.d} × ${it.h}</Data></Cell>
-    <Cell><Data ss:Type="String">${it.material || "—"}</Data></Cell>
-    <Cell><Data ss:Type="String">${it.owned ? "Имеющаяся мебель" : it.shop || "Ozon / Hoff"}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(it.material || "—")}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(purchaseShop(it))}</Data></Cell>
     ${!it.owned && it.priceMissing ? '<Cell><Data ss:Type="String">Цена не указана</Data></Cell>' : `<Cell ss:StyleID="Number"><Data ss:Type="Number">${it.owned ? 0 : it.price}</Data></Cell>`}
+    <Cell${purchaseLink(it) ? ' ss:HRef="' + escapeXml(purchaseLink(it)) + '"' : ""}><Data ss:Type="String">${escapeXml(purchaseLink(it)) || "—"}</Data></Cell>
    </Row>`).join("")}
    <Row ss:StyleID="Total">
     <Cell ss:MergeAcross="5"><Data ss:Type="String">${priceTotalLabel}</Data></Cell>
@@ -413,12 +456,43 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
     const ctx = canvas.getContext("2d");
     const img = new window.Image();
     canvas.width = 1600;
-    canvas.height = 1200;
+    const rowHeight = 160;
+    canvas.height = 1200 + rowHeight * p.items.length;
     img.onload = () => {
       if (!ctx) return;
       ctx.fillStyle = "#faf9f5";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, 1200);
+      p.items.forEach((item, index) => {
+        const y = 1200 + rowHeight * index;
+        ctx.fillStyle = "#202020";
+        ctx.font = "bold 32px Arial";
+        ctx.fillText((index + 1) + ". " + item.name, 32, y + 55, 1300);
+        ctx.font = "26px Arial";
+        ctx.fillText("Магазин: " + purchaseShop(item), 32, y + 102, 1300);
+        const link = purchaseLink(item);
+        if (!link) return;
+        try {
+          const qr = qrcode(0, "M");
+          qr.addData(link);
+          qr.make();
+          const count = qr.getModuleCount();
+          const scale = Math.floor(rowHeight / (count + 8));
+          if (!scale) throw new Error("QR");
+          const left = canvas.width - (count + 8) * scale - 16;
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(left, y, (count + 8) * scale, (count + 8) * scale);
+          ctx.fillStyle = "#000";
+          for (let row = 0; row < count; row++) {
+            for (let col = 0; col < count; col++) {
+              if (qr.isDark(row, col)) ctx.fillRect(left + (col + 4) * scale, y + (row + 4) * scale, scale, scale);
+            }
+          }
+        } catch {
+          ctx.font = "18px Arial";
+          ctx.fillText(link, 32, y + 140, canvas.width - 64);
+        }
+      });
       const a = document.createElement("a");
       a.download = `plan-${(p.name || "komnata").toLowerCase()}.png`;
       a.href = canvas.toDataURL("image/png");
@@ -501,7 +575,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
           {p.rooms && p.rooms.length > 0 && (
             <div className="room-switcher" role="group" aria-label="Комнаты квартиры">
               <span className="room-switcher-label">Комнаты</span>
-              {p.rooms.map((rm) => {
+              {p.rooms.filter(room => room.id !== "room-living").map((rm) => {
                 const isActive = p.selectedRoomId
                   ? p.selectedRoomId === rm.id
                   : p.name === rm.name;
@@ -584,6 +658,7 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
         </nav>
         <div className="workspace planner-workspace" data-tab={tab} data-selected={Boolean(sel)}>
           <Plan
+            creating={creating}
             p={p}
             patch={patch}
             selected={sel}
@@ -785,19 +860,19 @@ function Planner({ themeToggle }: { themeToggle: ReactNode }) {
             <tr>
               <th>Позиция</th>
               <th>Габариты, см</th>
-              <th>Источник</th>
+              <th>Магазин и ссылка</th>
               <th>Стоимость</th>
               {p.tender && <th>Закупка</th>}
             </tr>
           </thead>
           <tbody>
-            {p.items.map((i) => (
+            {p.items.map((i, index) => (
               <tr key={i.id}>
-                <td>{i.name}</td>
+                <td>{index + 1}. {i.name}</td>
                 <td>
                   {i.w} × {i.d} × {i.h}
                 </td>
-                <td>{i.owned ? "Имеющаяся мебель" : i.source}</td>
+                <td>{purchaseShop(i)}{purchaseLink(i) && <div><a style={{ overflowWrap: "anywhere" }} href={purchaseLink(i)}>{purchaseLink(i)}</a></div>}</td>
                 <td>{priceLabel(i)}</td>
                 {p.tender && (
                   <td>

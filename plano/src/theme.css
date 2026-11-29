@@ -129,12 +129,12 @@
     }
 
     .ai-chat-send:hover {
-      background: #e0eacc;
+      background: #ffffff;
       color: var(--on-active);
     }
 
     .ai-chat-input-bar .pill:hover {
-      background: #39483a;
+      background: #383838;
       color: var(--ink);
     }
 
@@ -153,7 +153,7 @@
     }
 
     .budget {
-      background: #262f26;
+      background: #202020;
     }
 
     .progress {
@@ -191,48 +191,74 @@
     }
 
     .planner-workspace .board {
-      background-color: #333a34;
+      background-color: #303030;
     }
 
     .planner-workspace .board--3d {
-      background-image: linear-gradient(#1217128c, #1217128c), var(--brick-wallpaper) !important;
+      background-image: linear-gradient(#1010108c, #1010108c), var(--brick-wallpaper) !important;
     }
 
     .sf-home-page,
     .sf-home-room .board--3d::before {
-      background-image: linear-gradient(#171b1780, #171b1780), var(--brick-wallpaper);
+      background-image: linear-gradient(#11111180, #11111180), var(--brick-wallpaper);
     }
 
     .sf-home-about::before {
       filter: brightness(.73);
     }
 
-    .sf-home-actions :is(.sf-room, .theme-toggle) {
-      background: #202921dc;
-      border-color: #acb9a6;
+    .sf {
+      --ink: inherit;
+      --rule: inherit;
+      background-color: var(--paper);
       color: var(--ink);
     }
 
+    .sf-home-about-action,
+    .sf-home-actions :is(.sf-room, .theme-toggle) {
+      background: #181818;
+      border-color: #909090;
+      color: var(--ink);
+    }
+
+    .sf-home-page .sf-home-about-action:hover,
     .sf-home .sf-head .sf-room:hover,
     .sf-home-actions .theme-toggle:hover {
-      background: #314032;
+      background: #333333;
       border-color: var(--active);
     }
 
     :is(.sf-brand, .ai-chat-header .sf-brand-mark) {
       color: var(--ink);
-      --brand-top: #f1ede3;
-      --brand-edge: #3c443b;
-      --brand-front: #aeb7a8;
-      --brand-side: #7e8e7d;
+      --brand-top: #f5f5f5;
+      --brand-edge: #424242;
+      --brand-front: #b3b3b3;
+      --brand-side: #858585;
     }
 
     .plan-dimension, .plan-dimension:hover, .plan-dimension:focus-visible {
-      color: #fff5e3;
+      color: #ffffff;
     }
 
     .plan-dimension text {
-      stroke: #252b25;
+      stroke: #252525;
     }
   }
 }
+
+.create-plan-dialog {
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.create-plan-dialog::backdrop { background: #deddd7 url("./brick-wallpaper.webp?inline") center top / cover no-repeat; }
+:root[data-theme="dark"] .create-plan-dialog::backdrop { background-color: #666; background-blend-mode: multiply; }
+.plan:has(.create-plan-dialog) { visibility: hidden; }
+.create-plan-dialog[open] { visibility: visible; }
+.create-plan-dialog p, .create-plan-dialog label { display: block; margin: 1rem 0; }
+.create-plan-dialog input { display: block; margin-top: .5rem; max-width: 100%; }
+.create-plan-dialog button { text-decoration: underline; }

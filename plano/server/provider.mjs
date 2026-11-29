@@ -7,7 +7,7 @@ export class AiError extends Error {
 
 export function resolveTextModel(env = process.env) {
   const base = env.FORMA_AI_BASE_URL?.replace(/\/+$/, "");
-  return env.FORMA_AI_TEXT_MODEL || (base === "https://polza.ai/api/v1" ? "openai/gpt-6.2-sol" : undefined);
+  return env.FORMA_AI_TEXT_MODEL || (base === "https://polza.ai/api/v1" ? "openai/gpt-6.2-sol" : "GPT 6.2 Sol");
 }
 
 export function compatibleProvider(env = process.env, transport = fetch) {
@@ -50,7 +50,8 @@ export function compatibleProvider(env = process.env, transport = fetch) {
     async generate({ instruction, input, image, schema }) {
       const content = [{ type: "text", text: JSON.stringify(input) }];
       if (image) content.push({ type: "image_url", image_url: { url: image } });
-      const result = await request("/chat/completions", image ? env.FORMA_AI_VISION_MODEL : resolveTextModel(env), {
+      const model = image ? (env.FORMA_AI_VISION_MODEL || resolveTextModel(env)) : resolveTextModel(env);
+      const result = await request("/chat/completions", model, {
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: instruction + "\nВерни только JSON по этой схеме: " + JSON.stringify(schema) },

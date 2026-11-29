@@ -746,46 +746,6 @@ export default function Sidebar({
 
           <div className="ai-chat-input-bar">
             {askingAi && <p role="status">Готовлю ответ…</p>}
-            {/* Quick Suggestions */}
-            <div className="ai-smart-pills">
-              <button
-                type="button"
-                className="pill"
-                onClick={() => handleAiSubmit("В стиле минимализм")}
-              >
-                ✨ Минимализм
-              </button>
-              <button
-                type="button"
-                className="pill"
-                onClick={() => handleAiSubmit("В скандинавском стиле")}
-              >
-                🌿 Сканди
-              </button>
-              <button
-                type="button"
-                className="pill"
-                onClick={() => handleAiSubmit("В стиле лофт")}
-              >
-                🏭 Лофт
-              </button>
-              <button
-                type="button"
-                className="pill"
-                onClick={() => handleAiSubmit("Диван 220 на 90 см")}
-              >
-                🛋 Диван 220×90
-              </button>
-              <button
-                type="button"
-                className="pill"
-                onClick={() =>
-                  setAiPrompt("https://www.ozon.ru/product/")
-                }
-              >
-                🔗 Ссылка Ozon
-              </button>
-            </div>
 
             <div className="ai-chat-input-row">
               <input

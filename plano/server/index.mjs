@@ -71,8 +71,9 @@ export function createApp(provider = defaultProvider()) {
     if (path === "/api/marketplace/product") return readMarketplaceProduct(request, response, () => reply(404, {}));
     if (request.method === "GET" && path === "/api/ai/schemas") return reply(200, schemas);
     if (request.method === "GET" && path === "/api/ai/status") {
-      const textModel = process.env.FORMA_AI_API_KEY ? resolveTextModel() : undefined;
-      return reply(200, { configured: Boolean(textModel), textModel: textModel || null });
+      const model = resolveTextModel() || process.env.FORMA_AI_TEXT_MODEL || "GPT 6.2 Sol";
+      const textModel = process.env.FORMA_AI_API_KEY ? model : undefined;
+      return reply(200, { configured: Boolean(textModel), textModel: textModel || null, model });
     }
     const mode = path?.startsWith("/api/ai/") && path.slice(8);
     if (!mode || !Object.hasOwn(schemas, mode)) return reply(404, { error: "Страница не найдена." });

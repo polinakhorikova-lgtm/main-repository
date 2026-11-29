@@ -187,7 +187,7 @@ export default function HomePage({ themeToggle }: { themeToggle: ReactNode }) {
         <div className="sf-head">
           <Brand onClick={() => window.scrollTo(0, 0)} />
           <div className="sf-home-actions">
-            <a className="sf-room" href="#planner">
+            <a className="sf-room" href="#create">
               <Plus />
               Создать комнату
             </a>
@@ -208,7 +208,7 @@ export default function HomePage({ themeToggle }: { themeToggle: ReactNode }) {
             <li><Armchair aria-hidden="true" /> Подбор мебели</li>
             <li><Layers3 aria-hidden="true" /> Выгрузка сметы</li>
           </ul>
-          <a className="sf-room sf-home-about-action" href="#planner"><Plus aria-hidden="true" /> Создать комнату</a>
+          <a className="sf-room sf-home-about-action" href="#create"><Plus aria-hidden="true" /> Создать комнату</a>
         </div>
         <span className="sf-home-chalk-tag" aria-hidden="true">#хоум</span>
       </section>
