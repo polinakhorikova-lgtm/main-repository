@@ -19,7 +19,7 @@
   stroke-linejoin: round;
 }
 .sf-brand-name circle {
-  fill: #000;
+  fill: currentColor;
   stroke: none;
 }
 .sf-brand-mark {
@@ -62,18 +62,18 @@
   backface-visibility: hidden;
 }
 .sf-brand-face[data-face="top"] {
-  background: #000;
+  background: var(--brand-top, #000);
   transform: translateZ(calc(var(--height) / 2));
 }
 .sf-brand-face[data-face="bottom"] {
-  background: #000;
+  background: var(--brand-top, #000);
   transform: rotateX(180deg) translateZ(calc(var(--height) / 2));
 }
 .sf-brand-face[data-face="front"],
 .sf-brand-face[data-face="back"] {
   height: var(--height);
-  background: #fff;
-  box-shadow: inset 0 0 0 0.024em #000;
+  background: var(--brand-front, #7d7b78);
+  box-shadow: inset 0 0 0 0.024em var(--brand-edge, #000);
   transform: rotateX(-90deg) translateZ(calc(var(--length) / 2));
 }
 .sf-brand-face[data-face="back"] {
@@ -82,8 +82,8 @@
 .sf-brand-face[data-face="left"],
 .sf-brand-face[data-face="right"] {
   width: var(--height);
-  background: #fff;
-  box-shadow: inset 0.024em 0 #000, inset -0.024em 0 #000;
+  background: var(--brand-side, #94928e);
+  box-shadow: inset 0.024em 0 var(--brand-edge, #000), inset -0.024em 0 var(--brand-edge, #000);
   transform: rotateY(-90deg) translateZ(calc(var(--width) / 2));
 }
 .sf-brand-face[data-face="right"] {

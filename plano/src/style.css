@@ -137,7 +137,6 @@ main {
 .breadcrumbs,
 .metadata,
 .metadata span,
-.topactions,
 .outline,
 .primary,
 .sectiontitle,
@@ -152,7 +151,6 @@ h3,
 .source,
 .textbtn,
 .boardtools,
-.boardfoot,
 .toolgroup,
 .zonebutton,
 .planstatus,
@@ -250,7 +248,6 @@ h3 {
   border-radius: 100%;
   background: #9aa49b;
 }
-.topactions,
 .actions {
   gap: 8px;
 }
@@ -273,20 +270,11 @@ h3 {
   color: white;
   border-color: var(--forest);
 }
-.exportwrap {
-  position: relative;
-}
 .exportmenu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 9;
   background: white;
   border: 1px solid var(--line);
   border-radius: 9px;
   padding: 5px;
-  box-shadow: 0 8px 24px #172c1c20;
-  min-width: 200px;
 }
 .exportmenu button {
   display: flex;
@@ -606,15 +594,11 @@ h3 {
   background-size: cover !important;
   background-repeat: no-repeat !important;
 }
-.boardtools,
-.boardfoot {
+.boardtools {
   justify-content: space-between;
   padding: 13px 14px;
   gap: 8px;
   z-index: 1;
-}
-.boardfoot {
-  padding-top: 0;
 }
 .toolgroup,
 .zonebutton {
@@ -635,14 +619,9 @@ h3 {
   border-radius: 4px;
   color: #576755;
 }
-.toolgroup span,
 .north {
   font-size: 11px;
   color: #5c6b59;
-}
-.toolgroup span {
-  min-width: 35px;
-  text-align: center;
 }
 .zonebutton {
   font-weight: 500;
@@ -985,13 +964,6 @@ footer svg {
   .metadata svg {
     width: 12px;
   }
-  .topactions {
-    gap: 5px;
-  }
-  .topactions button {
-    font-size: 12px;
-    padding: 8px;
-  }
   .mobiletabs {
     display: flex;
     border: 1px solid var(--line);
@@ -1045,16 +1017,6 @@ footer svg {
   }
 }
 @media (max-width: 500px) {
-  .topactions {
-    align-self: center;
-  }
-  .topactions > .outline {
-    font-size: 0;
-    gap: 0;
-  }
-  .topactions .primary svg:last-child {
-    display: none;
-  }
   .metadata {
     gap: 5px;
   }
@@ -1100,22 +1062,4 @@ footer svg {
   .print td {
     overflow-wrap: anywhere;
   }
-}
-
-.floatingwarning {
-  position: absolute;
-  top: 58px;
-  left: 12px;
-  right: 12px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid #e5baaf;
-  background: #fff5f0;
-  color: #963c2e;
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: 12px;
-  pointer-events: none;
 }

@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Box,
   ChevronDown,
   ChevronRight,
-  HardDrive,
   Download,
   FolderClosed,
   Link2,
@@ -23,6 +22,8 @@ import {
   FileSpreadsheet,
   FileText,
   Image,
+  Moon,
+  Sun,
 } from "lucide-react";
 import Sidebar from "./Sidebar";
 import ProjectSync, { type ProjectConnection } from './ProjectSync';
@@ -45,8 +46,12 @@ import {
 } from "./model";
 import "./style.css";
 import HomePage from "./HomePage";
+import Brand from "./Brand";
 import "./atelier.css";
+import "./planner.css";
+import "./theme.css";
 const sampleKey = "forma-sample-v1";
+const themeKey = "forma-theme";
 const banner: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -54,21 +59,37 @@ const banner: React.CSSProperties = {
   flexWrap: "wrap",
   margin: "0 0 12px",
   padding: "8px 10px",
-  border: "1px solid #e0d7bf",
+  border: "1px solid var(--notice-rule, #e0d7bf)",
   borderRadius: 6,
-  background: "#fdf8ea",
-  color: "#6b5a2e",
+  background: "var(--notice-surface, #fdf8ea)",
+  color: "var(--notice-ink, #6b5a2e)",
   fontSize: 12,
 };
 const copyBanner: React.CSSProperties = {
   ...banner,
-  borderColor: "#cfd9e6",
-  background: "#f3f7fb",
-  color: "#34506b",
+  borderColor: "var(--rule, #cfd9e6)",
+  background: "var(--info-surface, #f3f7fb)",
+  color: "var(--info-ink, #34506b)",
 };
 function App() {
   const [hash, setHash] = useState(() => location.hash);
+  const [dark, setDark] = useState(() => {
+    try {
+      return localStorage.getItem(themeKey) === "dark";
+    } catch {
+      return false;
+    }
+  });
   const isPlanner = hash === "#planner" || hash.startsWith("#plan=");
+  useLayoutEffect(() => {
+    const theme = dark ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(themeKey, theme);
+    } catch {
+      // Theme switching is still available when browser storage is blocked.
+    }
+  }, [dark]);
   useEffect(() => {
     function navigate() {
       const next = location.hash;
@@ -78,10 +99,18 @@ function App() {
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
-  return isPlanner ? <Planner key={hash.startsWith("#plan=") ? hash : "#planner"} /> : <HomePage />;
+  const themeAction = dark ? "Включить светлую тему" : "Включить тёмную тему";
+  const themeToggle = (
+    <button type="button" className="theme-toggle" aria-label={themeAction} title={themeAction} onClick={() => setDark(!dark)}>
+      {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+    </button>
+  );
+  return isPlanner
+    ? <Planner key={hash.startsWith("#plan=") ? hash : "#planner"} themeToggle={themeToggle} />
+    : <HomePage themeToggle={themeToggle} />;
 }
 
-function Planner() {
+function Planner({ themeToggle }: { themeToggle: ReactNode }) {
   const [boot] = useState(() => {
       const shared = readShared();
       const saved = stored();
@@ -398,26 +427,17 @@ function Planner() {
   ].join("\n").slice(0, 12000);
   return (
     <>
-      <header>
-        <button className="sf-brand" onClick={() => { location.hash = ""; }} aria-label="Перейти на главную"><span>ф</span>форма.</button>
-        <button className="to-shop" onClick={() => { location.hash = ""; }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <header className="planner-header">
+        <Brand onClick={() => { location.hash = ""; }} />
+        <button className="to-shop" onClick={() => { location.hash = ""; }}>
           <House size={14} /> На главную
         </button>
 
         <i className="navdivider" />
         <span className="navtitle">Планировщик интерьера</span>
-        <div className="navright">
-          <span className="saved">
-            <HardDrive />
-            {copy === "shared" && !kept
-              ? "Копия по ссылке · не сохранена"
-              : saved
-                ? "Сохранено локально"
-                : "Сохранение недоступно"}
-          </span>
-        </div>
+        {themeToggle}
       </header>
-      <main>
+      <main className="planner-main">
         <div className="breadcrumbs">
           <button
             type="button"
@@ -439,7 +459,7 @@ function Planner() {
           <span className="breadcrumb-current">{p.name || "Гостиная"}</span>
         </div>
         <div className="projectbar">
-          <div>
+          <div className="project-heading">
             <h1>{p.name || "Гостиная"}</h1>
             <div className="metadata">
               <span>
@@ -457,102 +477,36 @@ function Planner() {
                 {p.items.length} предм.
               </span>
             </div>
-            {p.rooms && p.rooms.length > 0 && (
-              <div
-                className="room-switcher"
-                style={{
-                  display: "flex",
-                  gap: 8,
-                  marginTop: 10,
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                }}
-              >
-                <span style={{ fontSize: 12, color: "#6e7568", fontWeight: 500 }}>
-                  Комнаты квартиры:
-                </span>
-                {p.rooms.map((rm) => {
-                  const isActive = p.selectedRoomId
-                    ? p.selectedRoomId === rm.id
-                    : p.name === rm.name;
-                  return (
-                    <button
-                      key={rm.id}
-                      type="button"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 6,
-                        borderRadius: 16,
-                        padding: "4px 11px",
-                        fontSize: 12,
-                        cursor: "pointer",
-                        background: isActive ? "#38422f" : "#ffffff",
-                        color: isActive ? "#ffffff" : "#2d3428",
-                        border: "1px solid " + (isActive ? "#38422f" : "#ccd2c7"),
-                        boxShadow: isActive ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
-                        transition: "all 120ms ease",
-                      }}
-                      onClick={() => switchRoom(rm)}
-                    >
-                      <b>{rm.name}</b>
-                      <span
-                        style={{
-                          fontSize: 11,
-                          opacity: 0.85,
-                          background: isActive
-                            ? "rgba(255,255,255,0.2)"
-                            : "#f0f2ed",
-                          padding: "1px 5px",
-                          borderRadius: 8,
-                        }}
-                      >
-                        {rm.area || `${rm.w}×${rm.d}`}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
-          <div className="topactions">
-            <button className="outline" onClick={() => setShare(true)}>
-              <Share2 />
-              Поделиться
-            </button>
-            <div className="exportwrap">
-              <button
-                className="primary"
-                aria-expanded={exp}
-                onClick={() => setExp(!exp)}
-              >
-                <Download />
-                Экспорт
-                <ChevronDown />
-              </button>
-              {exp && (
-                <div className="exportmenu" style={{ minWidth: 235 }}>
-                  <button onClick={() => exportExcel()}>
-                    <FileSpreadsheet size={15} />
-                    Смета в Excel (.xlsx / .xls)
+          {p.rooms && p.rooms.length > 0 && (
+            <div className="room-switcher" role="group" aria-label="Комнаты квартиры">
+              <span className="room-switcher-label">Комнаты</span>
+              {p.rooms.map((rm) => {
+                const isActive = p.selectedRoomId
+                  ? p.selectedRoomId === rm.id
+                  : p.name === rm.name;
+                return (
+                  <button
+                    key={rm.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => switchRoom(rm)}
+                  >
+                    {rm.name}
+                    <span className="room-area">
+                      {rm.area || `${rm.w}×${rm.d}`}
+                    </span>
                   </button>
-                  <button onClick={() => exportFile(true)}>
-                    <FileText size={15} />
-                    Печать и экспорт в PDF
-                  </button>
-                  <button onClick={() => exportPlanPng()}>
-                    <Image size={15} />
-                    Изображение плана (PNG)
-                  </button>
-                  <button onClick={() => exportFile(false)}>
-                    <Download size={15} />
-                    Таблица CSV
-                  </button>
-                </div>
-              )}
+                );
+              })}
             </div>
-          </div>
+          )}
         </div>
+        {!saved && (copy !== "shared" || kept) && (
+          <p role="alert" style={banner}>
+            <Info size={14} /> Сохранение недоступно
+          </p>
+        )}
         {copy === "shared" && (
           <p role="note" style={copyBanner}>
             <Link2 size={14} />
@@ -589,7 +543,7 @@ function Planner() {
           </p>
         )}
         {sample && (
-          <p role="note" style={banner}>
+          <p role="note" className="sample-note">
             <Info size={14} />
             <span>
               Демонстрационный пример — это не ваш проект. Измените размеры
@@ -597,19 +551,18 @@ function Planner() {
             </span>
           </p>
         )}
-        <nav className="mobiletabs">
-          {["Каталог", "План", "Смета"].map((t) => (
+        <nav className="planner-tabs" aria-label="Разделы планировщика">
+          {["План", "Каталог", "Смета"].map((t) => (
             <button
               key={t}
-              className={tab === t ? "active" : ""}
+              aria-pressed={tab === t}
               onClick={() => setTab(t)}
             >
               {t}
             </button>
           ))}
         </nav>
-        <div className="workspace" data-tab={tab}>
-          <Sidebar p={p} patch={patch} add={add} notify={notify} checks={checks} />
+        <div className="workspace planner-workspace" data-tab={tab} data-selected={Boolean(sel)}>
           <Plan
             p={p}
             patch={patch}
@@ -631,12 +584,51 @@ function Planner() {
               notify("Заметка удалена");
             }}
           />
+          <Sidebar p={p} patch={patch} add={add} notify={notify} checks={checks} />
           <Estimate
             p={p}
             selected={sel}
             select={select}
             patch={patch}
             change={change}
+            actions={
+              <div className="estimate-actions">
+                <div className="estimate-buttons">
+                  <button className="outline" onClick={() => setShare(true)}>
+                    <Share2 />
+                    Поделиться
+                  </button>
+                  <button
+                    className="primary"
+                    aria-expanded={exp}
+                    aria-controls="estimate-export-options"
+                    onClick={() => setExp(!exp)}
+                  >
+                    <Download />
+                    Экспорт
+                    <ChevronDown />
+                  </button>
+                </div>
+                <div id="estimate-export-options" className="exportmenu" hidden={!exp}>
+                  <button onClick={() => exportExcel()}>
+                    <FileSpreadsheet size={15} />
+                    Смета в Excel (.xlsx / .xls)
+                  </button>
+                  <button onClick={() => exportFile(true)}>
+                    <FileText size={15} />
+                    Печать и экспорт в PDF
+                  </button>
+                  <button onClick={() => exportPlanPng()}>
+                    <Image size={15} />
+                    Изображение плана (PNG)
+                  </button>
+                  <button onClick={() => exportFile(false)}>
+                    <Download size={15} />
+                    Таблица CSV
+                  </button>
+                </div>
+              </div>
+            }
           />
         </div>
         <footer>

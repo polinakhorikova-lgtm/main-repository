@@ -68,6 +68,9 @@ export function createApp(provider = defaultProvider()) {
       return;
     }
     if (request.method === "GET" && path === "/api/ai/schemas") return reply(200, schemas);
+    if (request.method === "GET" && path === "/api/ai/status") {
+      return reply(200, { configured: Boolean(process.env.FORMA_AI_API_KEY && process.env.FORMA_AI_TEXT_MODEL) });
+    }
     const mode = path?.startsWith("/api/ai/") && path.slice(8);
     if (!mode || !Object.hasOwn(schemas, mode)) return reply(404, { error: "Страница не найдена." });
     if (request.method !== "POST") return reply(405, { error: "Используйте POST." });

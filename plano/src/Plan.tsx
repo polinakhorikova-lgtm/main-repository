@@ -4,9 +4,6 @@ import {
   Layers2,
   MousePointer2,
   MessageSquare,
-  Minus,
-  Plus,
-  Maximize,
   ScanLine,
   ShieldCheck,
   TriangleAlert,
@@ -38,6 +35,12 @@ type Props = {
 
 const previewOrbit = { angle: -32, tilt: 0.68, roll: 0 };
 const editorOrbit = { angle: -24, tilt: 0.68, roll: 0 };
+const clampZoom = (value: number) => Math.min(1.5, Math.max(0.5, value));
+
+function touchDistance(points: Map<number, DOMPoint>) {
+  const [first, second] = points.values();
+  return first && second ? Math.hypot(first.x - second.x, first.y - second.y) : 0;
+}
 
 function Drawing({ i, iso }: { i: Item; iso: boolean }) {
   const { w, d, kind } = i;
@@ -166,6 +169,12 @@ export default function Plan({
     [showPlanOverlayIn3D, setShowPlanOverlayIn3D] = useState(false);
 
   const planFileRef = useRef<HTMLInputElement>(null);
+  const floorplanRef = useRef<SVGSVGElement>(null);
+  const touch = useRef({
+    points: new Map<number, DOMPoint>(),
+    pinch: null as { distance: number; zoom: number } | null,
+    suppressClick: false,
+  });
 
   function handlePlanFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -220,6 +229,22 @@ export default function Plan({
       ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
       : new DOMPoint();
   };
+
+  useEffect(() => {
+    const board = floorplanRef.current;
+    if (!board || preview) return;
+
+    const wheelZoom = (event: WheelEvent) => {
+      if (!event.deltaY || drag.current || rotation.current || resize.current) return;
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? board.clientHeight : 1;
+      const sensitivity = event.ctrlKey ? 0.01 : 0.002;
+      setZoom((current) => clampZoom(current * Math.exp(-event.deltaY * unit * sensitivity)));
+    };
+
+    board.addEventListener("wheel", wheelZoom, { passive: false });
+    return () => board.removeEventListener("wheel", wheelZoom);
+  }, [preview]);
 
   const { w, d } = p,
     door = Math.min(86, w - 30, d),
@@ -361,6 +386,37 @@ export default function Plan({
     resize.current = null;
     drag.current = null;
     rotation.current = null;
+  }
+
+  function startPlanGesture(event: React.PointerEvent<SVGSVGElement>) {
+    if (preview) {
+      orbitRequest.current = null;
+      resetFlick();
+      return;
+    }
+
+    const gesture = touch.current;
+    if (!gesture.points.size) gesture.suppressClick = false;
+    if (event.pointerType !== "touch") return;
+
+    gesture.points.set(event.pointerId, new DOMPoint(event.clientX, event.clientY));
+    if (gesture.points.size === 1) return;
+
+    if (gesture.points.size === 2) {
+      gesture.pinch = { distance: Math.max(1, touchDistance(gesture.points)), zoom };
+      gesture.suppressClick = true;
+      finishGesture();
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function endPlanTouch(event: React.PointerEvent<SVGSVGElement>) {
+    const gesture = touch.current;
+    if (!gesture.points.delete(event.pointerId)) return;
+    if (gesture.points.size < 2) gesture.pinch = null;
+    else gesture.pinch = { distance: Math.max(1, touchDistance(gesture.points)), zoom };
   }
 
   function dimension(side: "w" | "d") {
@@ -703,13 +759,6 @@ export default function Plan({
       )}
 
       <div className={iso ? "board board--3d" : "board"}>
-        {!preview && fault && (
-          <div className="floatingwarning" role="status">
-            <TriangleAlert />
-            {fault}
-          </div>
-        )}
-
         {!preview && (
           <div className="boardtools">
             <div className="toolgroup">
@@ -786,21 +835,31 @@ export default function Plan({
         )}
 
         <svg
-          onPointerDownCapture={
-            preview
-              ? () => {
-                  orbitRequest.current = null;
-                  resetFlick();
-                }
-              : undefined
-          }
+          ref={floorplanRef}
+          onPointerDownCapture={startPlanGesture}
+          onPointerUpCapture={endPlanTouch}
+          onPointerCancelCapture={endPlanTouch}
           onKeyDownCapture={preview ? resetFlick : undefined}
           className="floorplan"
           style={{ cursor: comment ? "crosshair" : iso ? "grab" : "default" }}
           aria-label="Интерактивный план комнаты"
           viewBox={viewBox}
-          tabIndex={iso ? 0 : undefined}
+          tabIndex={!preview || iso ? 0 : undefined}
+          aria-keyshortcuts={preview ? undefined : "= - 0"}
           onKeyDown={(e) => {
+            if (!preview && e.target === e.currentTarget && !e.ctrlKey && !e.metaKey && !e.altKey) {
+              if (e.key === "+" || e.key === "=" || e.key === "-") {
+                e.preventDefault();
+                setZoom((current) => clampZoom(current + (e.key === "-" ? -0.1 : 0.1)));
+                return;
+              }
+              if (e.key === "0") {
+                e.preventDefault();
+                setZoom(1);
+                adjustOrbit(editorOrbit.angle, editorOrbit.tilt);
+                return;
+              }
+            }
             if (!iso) return;
             const step = {
               ArrowLeft: [-8, 0],
@@ -821,6 +880,13 @@ export default function Plan({
             e.currentTarget.setPointerCapture(e.pointerId);
           }}
           onPointerMove={(e) => {
+            const gesture = touch.current;
+            if (gesture.points.has(e.pointerId)) {
+              gesture.points.set(e.pointerId, new DOMPoint(e.clientX, e.clientY));
+              const start = gesture.pinch;
+              if (start) setZoom(clampZoom(start.zoom * touchDistance(gesture.points) / start.distance));
+              if (gesture.suppressClick) return;
+            }
             const resizing = resize.current;
             if (resizing) {
               const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(resizing.inverse);
@@ -871,6 +937,11 @@ export default function Plan({
           onLostPointerCapture={finishGesture}
           onPointerUp={finishGesture}
           onPointerCancel={finishGesture}
+          onClickCapture={(e) => {
+            if (!touch.current.suppressClick || e.detail === 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
           onClick={(e) => {
             if (comment) {
               const at = point(e);
@@ -946,46 +1017,16 @@ export default function Plan({
           })}
         </svg>
 
-        {!preview && (
-          <div className="boardfoot">
-            <div className="toolgroup">
-              <button
-                title="Уменьшить"
-                onClick={() => setZoom(Math.max(0.5, zoom - 0.1))}
-              >
-                <Minus />
-              </button>
-              <span>{Math.round(zoom * 100)}%</span>
-              <button
-                title="Увеличить"
-                disabled={zoom >= 1.5}
-                onClick={() => setZoom(Math.min(1.5, zoom + 0.1))}
-              >
-                <Plus />
-              </button>
-              <button
-                title="Вписать план"
-                onClick={() => {
-                  setZoom(1);
-                  adjustOrbit(editorOrbit.angle, editorOrbit.tilt);
-                }}
-              >
-                <Maximize />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {!preview && (
-        <div className={"planstatus " + (fault ? "danger" : "")}>
+        <div className={"planstatus " + (fault ? "danger" : "")} role="status">
           {fault ? <TriangleAlert /> : <ShieldCheck />}
           <span>
-            {pin
-              ? p.pins.find((n) => n.id === pin)?.text
-              : comment
-                ? "Кликните по плану, чтобы оставить заметку"
-                : fault || "Свободные проходы · конфликтов нет"}
+            {fault && <span className="block">{fault}</span>}
+            {pin && p.pins.find((n) => n.id === pin)?.text}
+            {!pin && comment && "Кликните по плану, чтобы оставить заметку"}
+            {!fault && !pin && !comment && "Свободные проходы · конфликтов нет"}
           </span>
         </div>
       )}

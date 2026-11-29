@@ -10,7 +10,7 @@ import {
   UnlockKeyhole,
   Settings2,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ProductPhoto } from "./ProductView";
 import { Num } from "./Sidebar";
 import { money, type Item, type Project } from "./model";
@@ -21,6 +21,7 @@ type Props = {
   select: (id: string) => void;
   patch: (u: Partial<Project>) => void;
   change: (id: string, u: Partial<Item>) => void;
+  actions: ReactNode;
 };
 export default function Estimate({
   p,
@@ -28,6 +29,7 @@ export default function Estimate({
   select,
   patch,
   change,
+  actions,
 }: Props) {
   const [rotationWarning, setRotationWarning] = useState("");
   const [edit, setEdit] = useState(false),
@@ -130,6 +132,7 @@ export default function Estimate({
               ))}
           </div>
         ))}
+        {actions}
       </section>
       {p.tender && (
         <section className="inspector panel">
@@ -161,16 +164,16 @@ export default function Estimate({
           </h2>
           <h3>{i.name}</h3>
           {!i.owned ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "8px 0 12px", background: "#f8f7f0", padding: "10px 12px", borderRadius: 8, border: "1px solid #e5e0cf" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "8px 0 12px", background: "var(--raised, #f8f7f0)", padding: "10px 12px", borderRadius: 8, border: "1px solid var(--rule, #e5e0cf)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 12, color: "#63695d" }}>Габариты (фиксированы):</span>
+                <span style={{ fontSize: 12, color: "var(--muted, #63695d)" }}>Габариты (фиксированы):</span>
                 <span style={{ fontSize: 13, fontWeight: 600 }}>{i.w} × {i.d} × {i.h} см</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 12, color: "#63695d" }}>Фиксированная цена:</span>
-                <span style={{ fontSize: 14, fontWeight: 700, color: "#253b24" }}>{money(i.price)}</span>
+                <span style={{ fontSize: 12, color: "var(--muted, #63695d)" }}>Фиксированная цена:</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink, #253b24)" }}>{money(i.price)}</span>
               </div>
-              <small style={{ fontSize: 11, color: "#7a8275" }}>🔒 Каталог {i.shop || "Ozon / Hoff"} · точная цена и размеры поставщика</small>
+              <small style={{ fontSize: 11, color: "var(--muted, #7a8275)" }}>🔒 Каталог {i.shop || "Ozon / Hoff"} · точная цена и размеры поставщика</small>
             </div>
           ) : (
             <div className="triple">

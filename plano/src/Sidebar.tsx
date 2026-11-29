@@ -3,12 +3,12 @@ import {
   Armchair,
   Settings2,
   Search,
+  Send,
   SlidersHorizontal,
   Plus,
   Minus,
   Trash2,
   ExternalLink,
-  Sparkles,
   Mic,
   Upload,
   Ruler,
@@ -19,6 +19,7 @@ import {
   Bot,
 } from "lucide-react";
 import { ProductPhoto } from "./ProductView";
+import { BrandMark } from "./Brand";
 import {
   catalog,
   money,
@@ -94,7 +95,7 @@ export default function Sidebar({
   notify: (s: string) => void;
   checks?: string;
 }) {
-  const [tab, setTab] = useState<"ai" | "catalog" | "room">("ai");
+  const [tab, setTab] = useState<"ai" | "catalog" | "room">("catalog");
   const [filters, setFilters] = useState(false);
   const [query, setQuery] = useState("");
   const [mat, setMat] = useState("");
@@ -106,6 +107,8 @@ export default function Sidebar({
   const [detail, setDetail] = useState<Product | null>(null);
 
   const [recording, setRecording] = useState(false);
+  const [askingAi, setAskingAi] = useState(false);
+  const aiInFlight = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -162,9 +165,9 @@ export default function Sidebar({
       });
   }
 
-  function handleAiSubmit(rawInput?: string) {
+  async function handleAiSubmit(rawInput?: string) {
     const text = (rawInput ?? aiPrompt).trim();
-    if (!text) return;
+    if (!text || aiInFlight.current) return;
 
     const now = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
     const userMsg: ChatMessage = {
@@ -176,6 +179,39 @@ export default function Sidebar({
 
     setMessages((prev) => [...prev, userMsg]);
     setAiPrompt("");
+
+    if (rawInput === undefined) {
+      aiInFlight.current = true;
+      setAskingAi(true);
+      try {
+        const status = await fetch("/api/ai/status", { signal: AbortSignal.timeout(2500) });
+        if (status.ok && (await status.json()).configured === true) {
+          try {
+            const response = await fetch("/api/ai/assistant", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ question: text, checks }),
+              signal: AbortSignal.timeout(35000),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Провайдер не ответил.");
+            const { explanation, alternatives, unknowns } = result.data;
+            const reply = [explanation, ...alternatives.map((idea: string) => `• ${idea}`),
+              ...(unknowns.length ? [`Нужно уточнить: ${unknowns.join("; ")}`] : [])].join("\n");
+            setMessages((previous) => [...previous, { id: crypto.randomUUID(), sender: "ai", text: reply, time: now }]);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Сервис ИИ недоступен.";
+            setMessages((previous) => [...previous, { id: crypto.randomUUID(), sender: "ai", text: message, time: now }]);
+          }
+          return;
+        }
+      } catch {
+        // The built-in furniture tools also work when no AI server is running.
+      } finally {
+        aiInFlight.current = false;
+        setAskingAi(false);
+      }
+    }
 
     // 1. Проверяем наличие URL-ссылки (Ozon, Hoff, Авито, Wildberries, Яндекс Маркет и др.)
     const urlMatch = text.match(/https?:\/\/[^\s]+/i);
@@ -557,16 +593,10 @@ export default function Sidebar({
 
   return (
     <aside className="sidebar panel">
-      <div className="side-tabs">
-        <button
-          className={tab === "ai" ? "active" : ""}
-          onClick={() => setTab("ai")}
-        >
-          <Sparkles size={16} />
-          ИИ-Помощник
-        </button>
+      <div className="side-tabs" role="group" aria-label="Инструменты комнаты">
         <button
           className={tab === "catalog" ? "active" : ""}
+          aria-pressed={tab === "catalog"}
           onClick={() => setTab("catalog")}
         >
           <Armchair size={16} />
@@ -574,29 +604,36 @@ export default function Sidebar({
         </button>
         <button
           className={tab === "room" ? "active" : ""}
+          aria-pressed={tab === "room"}
           onClick={() => setTab("room")}
         >
           <Settings2 size={16} />
           Комната
+        </button>
+        <button
+          className={tab === "ai" ? "active" : ""}
+          aria-pressed={tab === "ai"}
+          onClick={() => setTab("ai")}
+        >
+          <BrandMark />
+          Форма ИИ
         </button>
       </div>
 
       {tab === "ai" ? (
         <div className="ai-chat-view">
           <div className="ai-chat-header">
-            <h2>
-              <Sparkles size={18} color="#2e6438" />
-              ИИ-Ассистент расстановки
-            </h2>
-            <p>
-              Сам находит товары по ссылкам Ozon/Hoff или описанию и сразу расставляет на план
-            </p>
+            <BrandMark />
+            <div>
+              <h2>Помощник по мебели</h2>
+              <p>Опишите мебель или вставьте ссылку на товар</p>
+            </div>
           </div>
 
           <div className="ai-chat-messages" ref={chatBottomRef}>
             {messages.map((m) => (
               <div key={m.id} className={"ai-msg " + m.sender}>
-                <div>{m.text}</div>
+                <div className="whitespace-pre-line">{m.text}</div>
                 {m.products && m.products.length > 0 && (
                   <div className="ai-msg-products">
                     {m.products.map((prod, idx) => (
@@ -615,7 +652,7 @@ export default function Sidebar({
                           <button
                             type="button"
                             className="plain"
-                            style={{ fontSize: 11, padding: "2px 6px", color: "#2e6438" }}
+                            style={{ fontSize: 11, padding: "2px 6px", color: "var(--success-ink, #2e6438)" }}
                             title="Добавить ещё один экземпляр на план"
                             onClick={() => {
                               add(prod);
@@ -648,6 +685,7 @@ export default function Sidebar({
           </div>
 
           <div className="ai-chat-input-bar">
+            {askingAi && <p role="status">Готовлю ответ…</p>}
             {/* Quick Suggestions */}
             <div className="ai-smart-pills">
               <button
@@ -713,9 +751,12 @@ export default function Sidebar({
               <button
                 type="button"
                 className="ai-chat-send"
+                aria-label="Отправить сообщение"
+                title="Отправить сообщение"
+                disabled={askingAi}
                 onClick={() => handleAiSubmit()}
               >
-                <Sparkles size={14} /> Найти
+                <Send aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -857,6 +898,7 @@ export default function Sidebar({
             <button
               className={"square " + (filters ? "on" : "")}
               title="Фильтры каталога"
+              aria-expanded={filters}
               onClick={() => setFilters(!filters)}
             >
               <SlidersHorizontal />
@@ -913,22 +955,19 @@ export default function Sidebar({
                   <ProductPhoto p={i} />
                 </button>
                 <div className="productinfo">
-                  <div className="productmeta-top">
-                    <small>
-                      {i.material} · {i.shop}
-                    </small>
-                    {i.fixed && (
-                      <span className="fixed-chip" title="Фиксированные габариты товара из магазина (размер изменить нельзя)">
-                        <Lock size={10} /> Фикс. габариты
-                      </span>
-                    )}
-                  </div>
                   <button className="productname" onClick={() => setDetail(i)}>
                     {i.name}
                   </button>
-                  <span className="dims">
+                  <div className="dims">
                     {i.w} × {i.d} × {i.h} см
-                  </span>
+                    {i.fixed && (
+                      <span className="fixed-chip" title="Фиксированные габариты товара из магазина (размер изменить нельзя)">
+                        <Lock size={10} aria-hidden="true" />
+                        <span className="sr-only">Фиксированные габариты</span>
+                      </span>
+                    )}
+                  </div>
+                  <small>{i.material} · {i.shop}</small>
                   {i.type === "Б/у" && (
                     <small className="used">Проверить наличие · б/у</small>
                   )}
@@ -1033,7 +1072,7 @@ export default function Sidebar({
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 5,
-                    color: "#254b38",
+                    color: "var(--forest, #254b38)",
                   }}
                 >
                   <ExternalLink size={14} /> Открыть на сайте магазина

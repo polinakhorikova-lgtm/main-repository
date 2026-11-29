@@ -33,4 +33,27 @@ function standaloneHtml(): Plugin {
   };
 }
 
-export default defineConfig({ plugins: [standaloneHtml()], server: { proxy: { "/api/ai": "http://127.0.0.1:4174" } } });
+const aiOrigin = "http://127.0.0.1:4174";
+
+export default defineConfig({
+  plugins: [standaloneHtml()],
+  server: {
+    proxy: {
+      "/api/ai": {
+        target: aiOrigin,
+        changeOrigin: true,
+        configure(proxy) {
+          proxy.on("proxyReq", (upstream, request) => {
+            const origin = request.headers.origin;
+            if (!origin || !URL.canParse(origin)) return;
+            const source = new URL(origin);
+            const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(source.hostname);
+            if (loopback && source.protocol === "http:" && Number(source.port) === request.socket.localPort) {
+              upstream.setHeader("Origin", aiOrigin);
+            }
+          });
+        },
+      },
+    },
+  },
+});

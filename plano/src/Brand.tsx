@@ -24,11 +24,12 @@ const turns = [
 
 const spinPreference = "(any-hover: hover) and (prefers-reduced-motion: no-preference)";
 
-export default function Brand({ onClick }: { onClick: () => void }) {
+export function BrandMark({ animated = false }: { animated?: boolean }) {
   const model = useRef<HTMLSpanElement>(null);
   const motion = useRef<Animation | null>(null);
 
   useEffect(() => {
+    if (!animated) return;
     const preference = window.matchMedia(spinPreference);
     function stopIfDisabled() {
       if (!preference.matches) motion.current?.cancel();
@@ -38,7 +39,7 @@ export default function Brand({ onClick }: { onClick: () => void }) {
       preference.removeEventListener("change", stopIfDisabled);
       motion.current?.cancel();
     };
-  }, []);
+  }, [animated]);
 
   function startSpin(event: PointerEvent<HTMLSpanElement>) {
     const cube = model.current;
@@ -71,35 +72,41 @@ export default function Brand({ onClick }: { onClick: () => void }) {
   }
 
   return (
+    <span
+      className="sf-brand-mark"
+      aria-hidden="true"
+      onPointerEnter={animated ? startSpin : undefined}
+      onPointerLeave={animated ? settleCube : undefined}
+    >
+      <span className="sf-brand-model" ref={model}>
+        {beams.map(({ x, y, z, w, l, h }) => (
+          <span
+            className="sf-brand-beam"
+            key={`${x}:${y}:${z}`}
+            style={{
+              "--x": x, "--y": y, "--z": z,
+              "--w": w, "--l": l, "--h": h,
+            } as CSSProperties}
+          >
+            {faces.map((face) => (
+              <span className="sf-brand-face" data-face={face} key={face} />
+            ))}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+export default function Brand({ onClick }: { onClick: () => void }) {
+  return (
     <button
       className="sf-brand"
       type="button"
       onClick={onClick}
       aria-label="Форма — на главную"
     >
-      <span
-        className="sf-brand-mark"
-        aria-hidden="true"
-        onPointerEnter={startSpin}
-        onPointerLeave={settleCube}
-      >
-        <span className="sf-brand-model" ref={model}>
-          {beams.map(({ x, y, z, w, l, h }) => (
-            <span
-              className="sf-brand-beam"
-              key={`${x}:${y}:${z}`}
-              style={{
-                "--x": x, "--y": y, "--z": z,
-                "--w": w, "--l": l, "--h": h,
-              } as CSSProperties}
-            >
-              {faces.map((face) => (
-                <span className="sf-brand-face" data-face={face} key={face} />
-              ))}
-            </span>
-          ))}
-        </span>
-      </span>
+      <BrandMark animated />
       <svg className="sf-brand-name" viewBox="0 0 152 34" aria-hidden="true">
         <path d="M15 3v28 M11 7C6 7 2 11 2 17s4 10 9 10 M19 7c5 0 9 4 9 10s-4 10-9 10" />
         <path d="M54 7a12.5 12.5 0 0 0-14 20.5 M44 29a12.5 12.5 0 0 0 13-18.5" />

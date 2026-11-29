@@ -1,27 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Armchair, Box, Layers3, Plus } from "lucide-react";
 import "./showroom.css";
 import Brand from "./Brand";
 import Plan from "./Plan";
 import { catalog, makeItem, minimumRoomSide, roomSize, size, type Item, type Project } from "./model";
-
-function ChalkLettering({ children }: { children: string }) {
-  return (
-    <>
-      <span className="sr-only">{children}</span>
-      <span aria-hidden="true">
-        {children.split(" ").map((word, index) => (
-          <React.Fragment key={index}>
-            {index > 0 && " "}
-            <span className="chalk-word">
-              {Array.from(word, (letter, letterIndex) => <span key={letterIndex}>{letter}</span>)}
-            </span>
-          </React.Fragment>
-        ))}
-      </span>
-    </>
-  );
-}
 
 function homepageDemo(): Project {
   return {
@@ -59,7 +41,7 @@ function keepInRoom(item: Item, { w, d }: Project): Item {
   };
 }
 
-export default function HomePage() {
+export default function HomePage({ themeToggle }: { themeToggle: ReactNode }) {
   const [sample, setSample] = useState(homepageDemo);
   const [selected, select] = useState("");
   useEffect(() => {
@@ -204,31 +186,31 @@ export default function HomePage() {
       <div className="sf-wrap sf-home">
         <div className="sf-head">
           <Brand onClick={() => window.scrollTo(0, 0)} />
-          <a className="sf-room" href="#planner">
-            <Plus />
-            Создать комнату
-          </a>
+          <div className="sf-home-actions">
+            <a className="sf-room" href="#planner">
+              <Plus />
+              Создать комнату
+            </a>
+            {themeToggle}
+          </div>
         </div>
         <main className="sf-home-main">
           <Plan p={sample} preview patch={patch} selected={selected} select={select}
             change={change} problems={{}} comment={false} setComment={() => {}} addPin={() => {}} />
         </main>
       </div>
-      <section className="sf-home-about" id="about">
+      <section className="sf-home-about" id="about" aria-labelledby="home-about-title">
         <div className="sf-home-about-copy">
-          <h1><ChalkLettering>Планировка комнаты</ChalkLettering></h1>
-          <p>Создай свою 3D-комнату, расставь мебель в удобном для тебя месте. Выгрузи смету и найди мебель подходящего размера</p>
+          <h1 id="home-about-title">Планировка<br /> комнаты</h1>
+          <p>Создай свою 3D-комнату, расставь мебель в удобном для тебя месте. Выгрузи смету и найди мебель подходящего размера.</p>
+          <ul className="sf-home-about-features">
+            <li><Box aria-hidden="true" /> 3D-визуализация</li>
+            <li><Armchair aria-hidden="true" /> Подбор мебели</li>
+            <li><Layers3 aria-hidden="true" /> Выгрузка сметы</li>
+          </ul>
+          <a className="sf-room sf-home-about-action" href="#planner"><Plus aria-hidden="true" /> Создать комнату</a>
         </div>
-        <a className="sf-room sf-home-about-action" href="#planner"><Plus /> Создать комнату</a>
-        <svg className="sf-home-chalk-tag" viewBox="0 0 108 40" role="img" aria-label="#хайп">
-          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-            <path strokeWidth="1.45" d="M8 15 5 35m11-21-4 21M2 22l17-1M1 29l17-1" />
-            <path strokeWidth="1.7" d="M23 17q5 9 13 18m0-18q-9 13-14 18" />
-            <path strokeWidth="1.5" d="M55 22c-2-8-13-6-14 4-1 8 7 12 12 5l3-8m0-6-1 13q0 4 3 5" />
-            <path strokeWidth="1.7" d="M62 17q-2 17 2 17 3 0 11-16l-1 17m-9-24q1 6 6 1 1-1 1-3" />
-            <path strokeWidth="1.55" d="M83 35l1-17m0 7q5-10 11-7 3 2 2 10l-1 7" />
-          </g>
-        </svg>
+        <span className="sf-home-chalk-tag" aria-hidden="true">#хоум</span>
       </section>
     </div>
   );
