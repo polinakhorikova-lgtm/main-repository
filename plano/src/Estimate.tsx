@@ -13,7 +13,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { ProductPhoto } from "./ProductView";
 import { Num } from "./Sidebar";
-import { money, priceLabel, type Item, type Project } from "./model";
+import { money, priceLabel, size, type Item, type Project } from "./model";
 import { rotateOnPlan } from "./geometry/rotateOnPlan";
 type Props = {
   p: Project;
@@ -38,6 +38,7 @@ export default function Estimate({
     percent = Math.round((total / p.budget) * 100),
     over = total > p.budget,
     i = p.items.find((a) => a.id === selected);
+  const bounds = i && size(i);
   return (
     <aside className="right">
       <section className="budget panel">
@@ -157,8 +158,8 @@ export default function Estimate({
           ))}
         </section>
       )}
-      {i && (
-        <section className="inspector panel">
+      {i && bounds && (
+        <section className="inspector panel" id="selected-item-inspector" tabIndex={-1} aria-label="Инспектор объекта">
           <h2>
             <Settings2 />
             Инспектор объекта
@@ -190,6 +191,12 @@ export default function Estimate({
               </label>
             </div>
           )}
+          <div className="mobile-item-position">
+            <Num label="X, см" value={i.x} min={0} max={Math.max(0, p.w - bounds.w)}
+              disabled={i.locked || bounds.w > p.w} onChange={(x) => change(i.id, { x })} />
+            <Num label="Y, см" value={i.y} min={0} max={Math.max(0, p.d - bounds.d)}
+              disabled={i.locked || bounds.d > p.d} onChange={(y) => change(i.id, { y })} />
+          </div>
           <label className="field">
             Источник данных
             <input

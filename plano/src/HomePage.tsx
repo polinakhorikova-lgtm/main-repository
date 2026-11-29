@@ -51,15 +51,6 @@ export default function HomePage({ themeToggle }: { themeToggle: ReactNode }) {
     let position = window.scrollY;
     let target = position;
     let velocity = 0;
-    let swipe: {
-      x: number;
-      y: number;
-      start: number;
-      lastY: number;
-      lastTime: number;
-      speed: number;
-      direction?: "vertical" | "horizontal";
-    } | null = null;
 
     function scrollLimit() {
       const root = document.scrollingElement;
@@ -109,44 +100,7 @@ export default function HomePage({ themeToggle }: { themeToggle: ReactNode }) {
       glideTo((frame ? target : window.scrollY) + event.deltaY * unit);
     }
 
-    function startSwipe(event: TouchEvent) {
-      swipe = null;
-      if (motion.matches || event.touches.length !== 1 ||
-        (event.target instanceof Element && event.target.closest("a, button, .plan-piece, .plan-dimension"))) return;
-      stopGlide();
-      const touch = event.touches[0];
-      swipe = { x: touch.clientX, y: touch.clientY, start: window.scrollY, lastY: touch.clientY, lastTime: performance.now(), speed: 0 };
-    }
-
-    function moveSwipe(event: TouchEvent) {
-      if (!swipe || event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      const dy = swipe.y - touch.clientY;
-      const dx = touch.clientX - swipe.x;
-      if (!swipe.direction && Math.hypot(dx, dy) >= 8) {
-        swipe.direction = Math.abs(dy) > Math.abs(dx) ? "vertical" : "horizontal";
-      }
-      if (swipe.direction !== "vertical") return;
-      if (event.cancelable) event.preventDefault();
-      const now = performance.now();
-      swipe.speed = (swipe.lastY - touch.clientY) / Math.max(8, now - swipe.lastTime);
-      swipe.lastY = touch.clientY;
-      swipe.lastTime = now;
-      glideTo(swipe.start + dy);
-    }
-
-    function finishSwipe(event: TouchEvent) {
-      if (event.type === "touchend" && swipe?.direction === "vertical" && performance.now() - swipe.lastTime < 95) {
-        glideTo(target + Math.max(-210, Math.min(210, swipe.speed * 110)));
-      }
-      swipe = null;
-    }
-
     window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("touchstart", startSwipe, { passive: true });
-    window.addEventListener("touchmove", moveSwipe, { passive: false });
-    window.addEventListener("touchend", finishSwipe, { passive: true });
-    window.addEventListener("touchcancel", finishSwipe, { passive: true });
     window.addEventListener("pointerdown", stopGlide);
     window.addEventListener("keydown", stopGlide);
     window.addEventListener("hashchange", stopGlide);
@@ -154,10 +108,6 @@ export default function HomePage({ themeToggle }: { themeToggle: ReactNode }) {
     return () => {
       stopGlide();
       window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("touchstart", startSwipe);
-      window.removeEventListener("touchmove", moveSwipe);
-      window.removeEventListener("touchend", finishSwipe);
-      window.removeEventListener("touchcancel", finishSwipe);
       window.removeEventListener("pointerdown", stopGlide);
       window.removeEventListener("keydown", stopGlide);
       window.removeEventListener("hashchange", stopGlide);
@@ -195,13 +145,19 @@ export default function HomePage({ themeToggle }: { themeToggle: ReactNode }) {
           </div>
         </div>
         <main className="sf-home-main">
+          <div className="sf-mobile-intro">
+            <h1>Планировка комнаты</h1>
+            <p>Расставьте мебель в 3D и посчитайте, сколько будет стоить обстановка.</p>
+            <a className="sf-room" href="#create"><Plus aria-hidden="true" /> Создать комнату</a>
+          </div>
           <Plan p={sample} preview patch={patch} selected={selected} select={select}
             change={change} problems={{}} comment={false} setComment={() => {}} addPin={() => {}} />
+          <p className="sf-mobile-preview-hint">Проведите по модели влево или вправо, чтобы повернуть её.</p>
         </main>
       </div>
-      <section className="sf-home-about" id="about" aria-labelledby="home-about-title">
+      <section className="sf-home-about" id="about" aria-label="Возможности планировщика">
         <div className="sf-home-about-copy">
-          <h1 id="home-about-title">Планировка<br /> комнаты</h1>
+          <h1>Планировка<br /> комнаты</h1>
           <p>Создай свою 3D-комнату, расставь мебель в удобном для тебя месте. Выгрузи смету и найди мебель подходящего размера.</p>
           <ul className="sf-home-about-features">
             <li><Box aria-hidden="true" /> 3D-визуализация</li>

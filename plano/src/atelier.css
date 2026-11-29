@@ -642,12 +642,6 @@ header .navdivider {
 .sf-home-room .plan-dimension {
   touch-action: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .sf-home-page,
-  .sf-home-room .floorplan {
-    touch-action: pinch-zoom;
-  }
-}
 @media (max-width: 360px) {
   .sf-home .sf-brand {
     font-size: 25px;

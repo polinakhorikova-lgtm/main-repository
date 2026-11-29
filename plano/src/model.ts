@@ -151,9 +151,20 @@ export const catalog = [
     "https://www.komus.ru/",
   ),
 ];
+export function createLocalId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+
+  // Local HTTP previews can generate random bytes without a secure context.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export const makeItem = (p: Product, x: number, y: number): Item => ({
   ...p,
-  id: crypto.randomUUID(),
+  id: createLocalId(),
   x,
   y,
   angle: 0,
@@ -303,7 +314,7 @@ function normalize(p: Project): Project {
         !i.owned && !i.imported && catalog.find((c) => c.kind === i.kind && c.name === i.name);
       return {
         ...i,
-        id: text(i.id) || crypto.randomUUID(),
+        id: text(i.id) || createLocalId(),
         name: text(i.name, "Предмет"),
         material: text(i.material),
         shop: text(i.shop),
@@ -319,7 +330,7 @@ function normalize(p: Project): Project {
       };
     }),
     pins: p.pins.map((n) => ({
-      id: text(n.id) || crypto.randomUUID(),
+      id: text(n.id) || createLocalId(),
       x: n.x,
       y: n.y,
       text: n.text,
@@ -329,7 +340,7 @@ function normalize(p: Project): Project {
     planImageOpacity: Number.isFinite(p.planImageOpacity) ? p.planImageOpacity : 0.45,
     rooms: Array.isArray(p.rooms)
       ? p.rooms.map((r: any) => ({
-          id: text(r.id) || crypto.randomUUID(),
+          id: text(r.id) || createLocalId(),
           name: text(r.name, "Комната"),
           w: typeof r.w === "number" && r.w > 0 ? r.w : 400,
           d: typeof r.d === "number" && r.d > 0 ? r.d : 300,

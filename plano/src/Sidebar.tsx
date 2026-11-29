@@ -23,6 +23,7 @@ import { BrandMark } from "./Brand";
 import { makeMarketplaceProduct, marketplaceLink } from "./marketplaceProduct";
 import {
   catalog,
+  createLocalId,
   money,
   priceLabel,
   makeItem,
@@ -193,7 +194,7 @@ export default function Sidebar({
     if (link) {
       const reply = (message: string, product?: Product, autoAdded = false) => {
         setMessages((previous) => [...previous, {
-          id: crypto.randomUUID(), sender: "ai", text: message, time: now,
+          id: createLocalId(), sender: "ai", text: message, time: now,
           ...(product ? { products: [product], autoAdded } : {}),
         }]);
       };
@@ -259,10 +260,10 @@ export default function Sidebar({
             const { explanation, alternatives, unknowns } = result.data;
             const reply = [explanation, ...alternatives.map((idea: string) => `• ${idea}`),
               ...(unknowns.length ? [`Нужно уточнить: ${unknowns.join("; ")}`] : [])].join("\n");
-            setMessages((previous) => [...previous, { id: crypto.randomUUID(), sender: "ai", text: reply, time: now }]);
+            setMessages((previous) => [...previous, { id: createLocalId(), sender: "ai", text: reply, time: now }]);
           } catch (error) {
             const message = error instanceof Error ? error.message : "Сервис ИИ недоступен.";
-            setMessages((previous) => [...previous, { id: crypto.randomUUID(), sender: "ai", text: message, time: now }]);
+            setMessages((previous) => [...previous, { id: createLocalId(), sender: "ai", text: message, time: now }]);
           }
           return;
         }

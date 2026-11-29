@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Armchair,
   Box,
   ChevronDown,
   ChevronRight,
@@ -23,6 +24,8 @@ import {
   FileText,
   Image,
   Moon,
+  ReceiptText,
+  ScanLine,
   Sun,
 } from "lucide-react";
 import qrcode from "qrcode-generator";
@@ -31,6 +34,7 @@ import ProjectSync, { type ProjectConnection } from './ProjectSync';
 import Plan from "./Plan";
 import Estimate from "./Estimate";
 import {
+  createLocalId,
   csv,
   purchaseShop,
   purchaseLink,
@@ -55,8 +59,15 @@ import Brand from "./Brand";
 import "./atelier.css";
 import "./planner.css";
 import "./theme.css";
+import "./mobile.css";
 const sampleKey = "forma-sample-v1";
 const themeKey = "forma-theme";
+const plannerTabs = [
+  { label: "План", Icon: ScanLine },
+  { label: "Каталог", Icon: Armchair },
+  { label: "Смета", Icon: ReceiptText },
+] as const;
+type PlannerTab = (typeof plannerTabs)[number]["label"];
 const banner: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -145,7 +156,7 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
       const shared = readShared();
       const saved = stored();
       return {
-        previousRoomKey: creating && saved ? key + "-before-create-" + crypto.randomUUID() : null,
+        previousRoomKey: creating && saved ? key + "-before-create-" + createLocalId() : null,
         shared: shared.project,
         broken: shared.broken,
         saved,
@@ -172,7 +183,7 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
     [msg, notify] = useState(""),
     [saved, setSaved] = useState(true),
     [serverProject, setServerProject] = useState<ProjectConnection>(),
-    [tab, setTab] = useState("План");
+    [tab, setTab] = useState<PlannerTab>("План");
   useEffect(() => {
     if (creating || (copy === "shared" && !kept)) return;
     try {
@@ -238,6 +249,13 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
         ),
       }));
     };
+  function openTab(next: PlannerTab) {
+    if (next === tab) return;
+    setTab(next);
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      window.scrollTo(0, 0);
+    }
+  }
   function add(product: Product) {
     const fits = product.w <= p.w && product.d <= p.d;
     const fitsRotated = product.d <= p.w && product.w <= p.d;
@@ -254,12 +272,8 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
       return { ...previous, items: [...previous.items, { ...a, x, y, angle: rotate ? 90 : 0 }] };
     });
     select(a.id);
-    if (tab !== "Каталог") {
-      setTab("План");
-      if (window.matchMedia("(max-width: 800px)").matches)
-        requestAnimationFrame(() =>
-          document.querySelector(".workspace")?.scrollIntoView({ block: "start" }),
-        );
+    if (tab !== "Каталог" || window.matchMedia("(max-width: 900px)").matches) {
+      openTab("План");
     }
     notify("Добавлено на план · " + a.name);
     return true;
@@ -286,6 +300,7 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
     notify("Открыт ваш сохранённый проект");
   }
   function switchRoom(target: DetectedRoom) {
+    select("");
     setP((prev) => {
       const currentId = prev.selectedRoomId || prev.rooms?.find((r) => r.name === (prev.name || "Гостиная"))?.id;
       const updatedRooms = (prev.rooms || []).map((r) => {
@@ -349,7 +364,7 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
               !i.reason.trim()),
         );
       if (missing) {
-        setTab("Смета");
+        openTab("Смета");
         notify("Заполните обязательные поля закупки и ссылки на КП");
         return;
       }
@@ -646,17 +661,19 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
           </p>
         )}
         <nav className="planner-tabs" aria-label="Разделы планировщика">
-          {["План", "Каталог", "Смета"].map((t) => (
+          {plannerTabs.map(({ label, Icon }) => (
             <button
-              key={t}
-              aria-pressed={tab === t}
-              onClick={() => setTab(t)}
+              type="button"
+              key={label}
+              aria-pressed={tab === label}
+              onClick={() => openTab(label)}
             >
-              {t}
+              <Icon aria-hidden="true" />
+              {label}
             </button>
           ))}
         </nav>
-        <div className="workspace planner-workspace" data-tab={tab} data-selected={Boolean(sel)}>
+        <div className="workspace planner-workspace" data-tab={tab} data-selected={p.items.some((item) => item.id === sel)}>
           <Plan
             creating={creating}
             p={p}
@@ -669,6 +686,11 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
             setComment={setComment}
             addPin={(x, y) => setNote({ x, y })}
             notify={notify}
+            openInspector={() => {
+              const inspector = document.getElementById("selected-item-inspector");
+              inspector?.focus({ preventScroll: true });
+              inspector?.scrollIntoView({ block: "start" });
+            }}
             deleteItem={(id) => {
               patch({ items: p.items.filter((item) => item.id !== id) });
               select("");
@@ -768,7 +790,7 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
                 className="outline"
                 onClick={() => {
                   setComment(true);
-                  setTab("План");
+                  openTab("План");
                   setShare(false);
                 }}
               >
@@ -804,7 +826,7 @@ function Planner({ themeToggle, creating }: { themeToggle: ReactNode; creating: 
               ).trim();
               if (!text) return;
               patch({
-                pins: [...p.pins, { ...note, id: crypto.randomUUID(), text }],
+                pins: [...p.pins, { ...note, id: createLocalId(), text }],
               });
               setNote(null);
               setComment(false);

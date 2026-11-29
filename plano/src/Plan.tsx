@@ -8,6 +8,9 @@ import {
   ShieldCheck,
   TriangleAlert,
   Camera,
+  Minus,
+  Plus,
+  Settings2,
   Trash2,
 } from "lucide-react";
 import { outsideWallMessage, maxRoomSize, minimumRoomSide, size, type Item, type Project } from "./model";
@@ -32,6 +35,7 @@ type Props = {
   deleteItem?: (id: string) => void;
   deletePin?: (id: string) => void;
   notify?: (msg: string) => void;
+  openInspector?: () => void;
 };
 
 const previewOrbit = { angle: -32, tilt: 0.68, roll: 0 };
@@ -169,6 +173,7 @@ export default function Plan({
   deleteItem,
   deletePin,
   notify,
+  openInspector,
 }: Props) {
   const [iso, setIso] = useState(true),
     [orbit, setOrbit] = useState(preview ? previewOrbit : editorOrbit),
@@ -788,6 +793,8 @@ export default function Plan({
             <div className="toolgroup">
               <button
                 title="Выбор предмета"
+                aria-label="Выбор предмета"
+                aria-pressed={!comment}
                 className={!comment ? "toolactive" : ""}
                 onClick={() => setComment(false)}
               >
@@ -795,6 +802,8 @@ export default function Plan({
               </button>
               <button
                 title="Комментарий на плане"
+                aria-label="Комментарий на плане"
+                aria-pressed={comment}
                 className={comment ? "toolactive" : ""}
                 onClick={() => setComment(true)}
               >
@@ -803,9 +812,13 @@ export default function Plan({
             </div>
             <button
               className={"zonebutton " + (zones ? "on" : "")}
+              aria-label="Зоны проходов"
+              aria-pressed={zones}
               onClick={() => setZones(!zones)}
             >
-              <Layers2 /> Зоны проходов
+              <Layers2 />
+              <span className="plan-tool-full">Зоны проходов</span>
+              <span className="plan-tool-short">Проходы</span>
             </button>
             <input
               type="file"
@@ -816,6 +829,7 @@ export default function Plan({
             />
             <button
               className={"zonebutton " + (p.planImage ? "on" : "")}
+              aria-label={p.planImage ? "Сменить чертёж" : "Фото застройщика"}
               title={
                 p.planImage
                   ? "Сменить чертёж от застройщика"
@@ -823,18 +837,23 @@ export default function Plan({
               }
               onClick={() => planFileRef.current?.click()}
             >
-              <Camera size={14} /> {p.planImage ? "Сменить чертёж" : "Фото застройщика"}
+              <Camera size={14} />
+              <span className="plan-tool-full">{p.planImage ? "Сменить чертёж" : "Фото застройщика"}</span>
+              <span className="plan-tool-short">Чертёж</span>
             </button>
             {p.planImage && (
               <button
                 className="zonebutton"
+                aria-label="Убрать чертёж"
                 title="Удалить подложку чертежа"
                 onClick={() => {
                   patch?.({ planImage: undefined });
                   notify?.("Чертёж застройщика удалён");
                 }}
               >
-                <Trash2 size={14} /> Убрать чертёж
+                <Trash2 size={14} />
+                <span className="plan-tool-full">Убрать чертёж</span>
+                <span className="plan-tool-short">Убрать</span>
               </button>
             )}
           </div>
@@ -1022,7 +1041,18 @@ export default function Plan({
             );
           })}
         </svg>
-
+        {!preview && (
+          <div className="plan-zoom" role="group" aria-label="Масштаб плана">
+            <button type="button" aria-label="Уменьшить масштаб" disabled={zoom <= 0.5}
+              onClick={() => setZoom((current) => clampZoom(current - 0.15))}>
+              <Minus aria-hidden="true" />
+            </button>
+            <button type="button" aria-label="Увеличить масштаб" disabled={zoom >= 1.5}
+              onClick={() => setZoom((current) => clampZoom(current + 0.15))}>
+              <Plus aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
 
       {!preview && (fault || pin || comment) && (
@@ -1031,7 +1061,7 @@ export default function Plan({
           <span>
             {fault && <span className="block">{fault}</span>}
             {pin && p.pins.find((n) => n.id === pin)?.text}
-            {!pin && comment && "Кликните по плану, чтобы оставить заметку"}
+            {!pin && comment && "Выберите место на плане, чтобы оставить заметку"}
           </span>
         </div>
       )}
@@ -1049,6 +1079,12 @@ export default function Plan({
             {chosen ? "Выбран 1 объект" : "Размеры в см"}
           </span>
         </div>
+      )}
+      {chosen && openInspector && (
+        <button type="button" className="plan-item-settings outline"
+          aria-controls="selected-item-inspector" onClick={openInspector}>
+          <Settings2 aria-hidden="true" /> Настроить предмет
+        </button>
       )}
     </section>
   );

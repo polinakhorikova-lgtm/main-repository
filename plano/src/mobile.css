@@ -1,0 +1,336 @@
+.sf-mobile-intro,
+.sf-mobile-preview-hint,
+.planner-tabs svg,
+.plan-tool-short,
+.plan-zoom,
+.plan-item-settings.outline,
+.mobile-item-position {
+  display: none;
+}
+
+@media screen and (max-width: 900px) {
+  .sf-wrap.sf-home {
+    height: auto;
+    min-height: 0;
+  }
+
+  .sf-home .sf-head {
+    justify-content: space-between;
+    min-height: 0;
+    padding: calc(8px + env(safe-area-inset-top)) 18px 8px;
+  }
+
+  .sf-home .sf-brand {
+    min-height: 44px;
+    font-size: 28px;
+  }
+
+  .sf-home .sf-head .sf-room,
+  .sf-home-about h1,
+  .sf-home-about p,
+  .sf-home-about .sf-home-about-action,
+  .sf-home-chalk-tag {
+    display: none;
+  }
+
+  .theme-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sf-home-main {
+    position: static;
+    display: block;
+    padding-top: 16px;
+  }
+
+  .sf-mobile-intro {
+    display: grid;
+    gap: 12px;
+    width: min(calc(100% - 36px), 480px);
+    margin-inline: auto;
+  }
+
+  .sf-mobile-intro h1 {
+    margin: 0;
+    color: var(--ink);
+    font-size: clamp(33px, 9.5vw, 48px);
+    font-weight: 650;
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+  }
+
+  .sf-mobile-intro p,
+  .sf-mobile-preview-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .sf-mobile-intro .sf-room {
+    min-height: 48px;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .sf-home-main .sf-home-room .board {
+    flex: none;
+    height: clamp(234px, 78vw, 480px);
+  }
+
+  .sf-home-main .sf-home-room .board::before {
+    content: none;
+  }
+
+  .sf-mobile-preview-hint {
+    display: block;
+    padding: 0 18px 16px;
+    text-align: center;
+    font-size: 13px;
+  }
+
+  .sf-home-about {
+    padding-block: 24px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .sf-home-about::before {
+    content: none;
+  }
+
+  .sf-home-about::after {
+    inset: 0;
+    background-size: cover;
+  }
+
+  .sf-home-about-features {
+    margin-top: 0;
+  }
+
+  .planner-header {
+    height: auto;
+    min-height: calc(56px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .planner-header :is(.navdivider, .navtitle) {
+    display: none;
+  }
+
+  .planner-header :is(.sf-brand, .to-shop) {
+    min-height: 44px;
+  }
+
+  .planner-header .to-shop {
+    margin-inline-start: auto;
+    padding-inline: 8px;
+  }
+
+  .planner-header .theme-toggle {
+    margin-inline-start: 0;
+  }
+
+  .planner-main {
+    --mobile-nav-height: calc(64px + env(safe-area-inset-bottom));
+    padding: 8px 12px calc(14px + var(--mobile-nav-height));
+  }
+
+  .planner-main .breadcrumbs {
+    display: none;
+  }
+
+  .planner-main .projectbar {
+    margin-top: 0;
+    padding-block: 5px 10px;
+  }
+
+  .planner-main .project-heading h1 {
+    font-size: clamp(25px, 7.8vw, 34px);
+  }
+
+  .planner-main .room-switcher button {
+    min-height: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .planner-main .planner-tabs {
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    min-height: var(--mobile-nav-height);
+    margin: 0;
+    padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: var(--surface, #fffefa);
+    box-shadow: 0 -4px 18px #191e1912;
+  }
+
+  .planner-tabs button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    min-height: 50px;
+    padding: 4px;
+    border-radius: 10px;
+    line-height: 1.15;
+  }
+
+  .planner-tabs svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+
+  .planner-workspace :is(.panelhead, .catalog, .roomforms, .budget, .estimate, .inspector) {
+    padding-inline: 12px;
+  }
+
+  .planner-workspace .board {
+    height: clamp(320px, 51dvh, 550px);
+  }
+
+  .planner-workspace {
+    display: block;
+  }
+
+  .planner-workspace[data-tab]:not([data-tab="План"]) > .plan {
+    display: none;
+  }
+
+  .planner-workspace .boardtools {
+    padding: 8px;
+  }
+
+  .boardtools .plan-tool-full {
+    display: none;
+  }
+
+  .boardtools .plan-tool-short {
+    display: inline;
+  }
+
+  .planner-workspace :is(.toolgroup button, .segment button, .catalog .add, .catalog .remove-btn,
+    .ai-chat-mic, .ai-chat-send, .searchline .square) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .planner-workspace :is(.zonebutton, .side-tabs button, .plain, .outline, .primary,
+    .exportmenu button, .actions.small button, .ai-smart-pills .pill),
+  .modal :is(.close, .actions button) {
+    min-height: 44px;
+  }
+
+  .planner-workspace .side-tabs {
+    justify-content: space-between;
+  }
+
+  .planner-workspace .side-tabs button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .planner-workspace .side-tabs svg {
+    display: none;
+  }
+
+  .plan-zoom {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    border: 1px solid var(--rule);
+    border-radius: 9px;
+    background: var(--surface, #fffefa);
+  }
+
+  .plan-zoom button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .plan-zoom button + button {
+    border-inline-start: 1px solid var(--rule);
+  }
+
+  .plan-item-settings.outline {
+    display: flex;
+    justify-content: center;
+    width: calc(100% - 24px);
+    margin: 0 12px 12px;
+  }
+
+  .planner-workspace[data-tab="План"][data-selected="true"] > .right {
+    display: block;
+    margin-top: 10px;
+  }
+
+  .planner-workspace[data-tab="План"] > .right > :not(#selected-item-inspector) {
+    display: none;
+  }
+
+  .mobile-item-position {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .planner-workspace :is(.planstatus, .lineitem, .productinfo, .ai-msg, .ai-msg-card-info) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .planner-workspace .ai-msg-card {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .planner-workspace .ai-chat-messages {
+    max-height: 42dvh;
+  }
+
+  .planner-workspace :is(.field input, .field select, .search input, .ai-chat-input),
+  .dialogbox :is(input, textarea) {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .modal {
+    overflow-y: auto;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .dialogbox {
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .modal .close {
+    min-width: 44px;
+  }
+
+  .toast {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
+@media screen and (max-height: 500px) and (hover: none) {
+  .sf-home .sf-head,
+  .planner-header {
+    padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right));
+  }
+
+  .planner-main {
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+}
