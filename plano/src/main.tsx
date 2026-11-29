@@ -25,7 +25,6 @@ import {
   Image,
 } from "lucide-react";
 import Sidebar from "./Sidebar";
-import AiPanel from './AiPanel';
 import ProjectSync, { type ProjectConnection } from './ProjectSync';
 import { DEFAULT_DETECTED_ROOMS } from "./planBlueprint";
 import Plan from "./Plan";
@@ -69,7 +68,6 @@ const copyBanner: React.CSSProperties = {
   color: "#34506b",
 };
 function App() {
-  const [showAi, setShowAi] = useState(false);
   const [storefront, showStorefront] = useState(
     () => !location.hash.startsWith("#plan="),
   );
@@ -538,9 +536,6 @@ function App() {
             )}
           </div>
           <div className="topactions">
-            <button className="outline" aria-expanded={showAi} onClick={() => setShowAi(!showAi)}>
-              <MessageSquare /> ИИ
-            </button>
             <button className="outline" onClick={() => setShare(true)}>
               <Share2 />
               Поделиться
@@ -622,26 +617,6 @@ function App() {
             </span>
           </p>
         )}
-        {showAi && <AiPanel patch={patch} checks={checks} close={() => setShowAi(false)}
-          addFurniture={(furniture) => {
-            const kinds: Record<string, Kind> = {
-              "диван": "sofa", "стол": "table", "шкаф": "cabinet", "кресло": "chair",
-              "стул": "chair", "рабочий стол": "desk", "письменный стол": "desk", "стеллаж": "shelf",
-              sofa: "sofa", table: "table", cabinet: "cabinet", chair: "chair", desk: "desk", shelf: "shelf",
-            };
-            const category = furniture.category?.trim().toLowerCase() || "";
-            const name = furniture.name?.trim();
-            const { widthCm, depthCm, heightCm } = furniture.dimensions;
-            if (!Object.hasOwn(kinds, category) || !name || !widthCm || !depthCm || !heightCm) return false;
-            const item = makeItem({
-              kind: kinds[category], name, w: widthCm, d: depthCm, h: heightCm,
-              price: 0, material: furniture.material || "", shop: "", type: "Имеющаяся мебель", url: "",
-            }, Math.max(0, Math.round((p.w - widthCm) / 2)), Math.max(0, Math.round((p.d - depthCm) / 2)));
-            setP((prev) => ({ ...prev, items: [...prev.items, { ...item, owned: true }] }));
-            select(item.id);
-            setTab("План");
-            return true;
-          }} />}
         <nav className="mobiletabs">
           {["Каталог", "План", "Смета"].map((t) => (
             <button
@@ -654,7 +629,7 @@ function App() {
           ))}
         </nav>
         <div className="workspace" data-tab={tab}>
-          <Sidebar p={p} patch={patch} add={add} notify={notify} />
+          <Sidebar p={p} patch={patch} add={add} notify={notify} checks={checks} />
           <Plan
             p={p}
             patch={patch}

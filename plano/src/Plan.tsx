@@ -162,7 +162,7 @@ export default function Plan({
     [pin, setPin] = useState(""),
     [outlet, setOutlet] = useState<number | null>(null),
     [actionWarning, setActionWarning] = useState(""),
-    [showPlanOverlayIn2D, setShowPlanOverlayIn2D] = useState(true),
+    [showPlanOverlayIn2D, setShowPlanOverlayIn2D] = useState(false),
     [showPlanOverlayIn3D, setShowPlanOverlayIn3D] = useState(false);
 
   const planFileRef = useRef<HTMLInputElement>(null);
@@ -455,12 +455,12 @@ export default function Plan({
           height={grid}
           patternUnits="userSpaceOnUse"
         >
-          <rect width={grid} height={grid} fill="white" />
+          <rect width={grid} height={grid} fill="#ffffff" />
           <path
             d={`M0 ${grid}V0H${grid}`}
             fill="none"
-            stroke="#171717"
-            strokeWidth=".75"
+            stroke="#e4e8e1"
+            strokeWidth=".65"
           />
         </pattern>
         <pattern id="fabric" width="3" height="3" patternUnits="userSpaceOnUse">

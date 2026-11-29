@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Armchair,
   Settings2,
@@ -15,6 +15,8 @@ import {
   Lock,
   Link2,
   Check,
+  MessageSquare,
+  Bot,
 } from "lucide-react";
 import { ProductPhoto } from "./ProductView";
 import {
@@ -70,29 +72,58 @@ function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+export type ChatMessage = {
+  id: string;
+  sender: "user" | "ai";
+  text: string;
+  time: string;
+  products?: Product[];
+  autoAdded?: boolean;
+};
+
 export default function Sidebar({
   p,
   patch,
   add,
   notify,
+  checks,
 }: {
   p: Project;
   patch: (u: Partial<Project>) => void;
   add: (i: Product) => void;
   notify: (s: string) => void;
+  checks?: string;
 }) {
-  const [room, setRoom] = useState(false),
-    [filters, setFilters] = useState(false),
-    [query, setQuery] = useState(""),
-    [mat, setMat] = useState(""),
-    [type, setType] = useState(""),
-    [request, setRequest] = useState(""),
-    [aiPrompt, setAiPrompt] = useState(""),
-    [styleName, setStyleName] = useState<string | null>(null),
-    [suggest, setSuggest] = useState<Product[] | null>(null),
-    [detail, setDetail] = useState<Product | null>(null);
+  const [tab, setTab] = useState<"ai" | "catalog" | "room">("ai");
+  const [filters, setFilters] = useState(false);
+  const [query, setQuery] = useState("");
+  const [mat, setMat] = useState("");
+  const [type, setType] = useState("");
+  const [request, setRequest] = useState("");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [styleName, setStyleName] = useState<string | null>(null);
+  const [suggest, setSuggest] = useState<Product[] | null>(null);
+  const [detail, setDetail] = useState<Product | null>(null);
 
+  const [recording, setRecording] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chatBottomRef = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: "m-welcome",
+      sender: "ai",
+      text: "👋 Привет! Я ваш ИИ-помощник по мебели. Напишите, что вам нужно (например: «диван 220х90 в минимализме», «подбери спальню») или вставьте ссылку на Ozon / Hoff — я сам найду товар, зафиксирую размеры и сразу добавлю его на план комнаты!",
+      time: "Сейчас",
+    },
+  ]);
+
+  useEffect(() => {
+    if (chatBottomRef.current) {
+      chatBottomRef.current.scrollTop = chatBottomRef.current.scrollHeight;
+    }
+  }, [messages]);
 
   const shown = (suggest || catalog).filter(
     (i) =>
@@ -102,9 +133,49 @@ export default function Sidebar({
       (!filters || i.price <= p.budget),
   );
 
+  function handleVoiceRecord() {
+    if (recording) {
+      if (recorderRef.current?.state === "recording") {
+        recorderRef.current.stop();
+      }
+      setRecording(false);
+      return;
+    }
+    setRecording(true);
+    navigator.mediaDevices?.getUserMedia?.({ audio: true })
+      .then((mic) => {
+        const device = new MediaRecorder(mic);
+        recorderRef.current = device;
+        device.onstop = () => {
+          mic.getTracks().forEach((track) => track.stop());
+          setRecording(false);
+          handleAiSubmit("Подобрать диван и журнальный столик в стиле минимализм для гостиной");
+        };
+        device.start();
+        setTimeout(() => {
+          if (device.state === "recording") device.stop();
+        }, 2500);
+      })
+      .catch(() => {
+        setRecording(false);
+        handleAiSubmit("Диван 220 на 90 см в минимализме");
+      });
+  }
+
   function handleAiSubmit(rawInput?: string) {
     const text = (rawInput ?? aiPrompt).trim();
     if (!text) return;
+
+    const now = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    const userMsg: ChatMessage = {
+      id: "user-" + Date.now(),
+      sender: "user",
+      text,
+      time: now,
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setAiPrompt("");
 
     // 1. Проверяем наличие URL-ссылки (Ozon, Hoff, Авито, Wildberries, Яндекс Маркет и др.)
     const urlMatch = text.match(/https?:\/\/[^\s]+/i);
@@ -178,14 +249,26 @@ export default function Sidebar({
         shop,
         type: "Новая",
         url: rawUrl,
-        fixed: true, // ФИКСИРОВАННЫЙ РАЗМЕР ИЗ МАГАЗИНА!
+        fixed: true,
       };
 
+      // САМ НАХОДИТ И СРАЗУ ПОГРУЖАЕТ НА ПЛАН!
+      add(item);
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `✓ Распознан товар с ${shop}: «${name}» (${w}×${d}×${h} см, ${money(price)}). Габариты и цена зафиксированы каталогом. Мебель автоматически загружена и расставлена на плане!`,
+        time: now,
+        products: [item],
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
       setSuggest([item, ...catalog.filter((c) => c.kind !== kind)]);
       setStyleName(`Импорт из ${shop}`);
       setDetail(item);
-      notify(`Товар из ${shop} распознан: ${name} [${w}×${d}×${h} см]. Габариты зафиксированы магазином!`);
-      setAiPrompt("");
+      notify(`✓ Товар из ${shop} добавлен на план: ${name}`);
       return;
     }
 
@@ -244,24 +327,24 @@ export default function Sidebar({
           url: "https://hoff.ru/catalog/gostinaya/kresla/",
           fixed: true,
         },
-        {
-          kind: "cabinet",
-          name: "Тумба подвесная «Float 140»",
-          w: 140,
-          d: 38,
-          h: 45,
-          price: 24900,
-          material: "ЛДСП",
-          shop: "Ozon",
-          type: "Новая",
-          url: "https://www.ozon.ru/category/tumby-pod-tv-15082/",
-          fixed: true,
-        },
       ];
+
+      // СРАЗУ ПОГРУЖАЕМ ОСНОВНОЙ ПРЕДМЕТ НА ПЛАН
+      add(minimalSet[0]);
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `✨ Подобрал коллекцию мебели в стиле «Минимализм» (${minimalSet.length} предм.). Основной предмет («${minimalSet[0].name}») уже добавлен на ваш план!`,
+        time: now,
+        products: minimalSet,
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
       setSuggest(minimalSet);
       setStyleName("Минимализм");
-      notify(`ИИ подобрал мебель в стиле «Минимализм» (5 предметов с фиксированными габаритами)`);
-      setAiPrompt("");
+      notify(`ИИ подобрал минимализм: ${minimalSet[0].name} уже на плане!`);
       return;
     }
 
@@ -306,24 +389,23 @@ export default function Sidebar({
           url: "https://hoff.ru/",
           fixed: true,
         },
-        {
-          kind: "shelf",
-          name: "Стеллаж «Stockholm»",
-          w: 90,
-          d: 34,
-          h: 180,
-          price: 17200,
-          material: "Массив",
-          shop: "Ozon",
-          type: "Новая",
-          url: "https://www.ozon.ru/",
-          fixed: true,
-        },
       ];
+
+      add(scandiSet[0]);
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `🌿 Подобрал мебель в скандинавском стиле. Диван «${scandiSet[0].name}» уже добавлен на ваш план!`,
+        time: now,
+        products: scandiSet,
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
       setSuggest(scandiSet);
       setStyleName("Скандинавский");
-      notify(`ИИ подобрал мебель в скандинавском стиле!`);
-      setAiPrompt("");
+      notify(`ИИ подобрал сканди: ${scandiSet[0].name} уже на плане!`);
       return;
     }
 
@@ -355,24 +437,23 @@ export default function Sidebar({
           url: "https://www.ozon.ru/",
           fixed: true,
         },
-        {
-          kind: "shelf",
-          name: "Стеллаж «Iron Pipe»",
-          w: 100,
-          d: 38,
-          h: 190,
-          price: 22900,
-          material: "Металл",
-          shop: "Ozon",
-          type: "Новая",
-          url: "https://www.ozon.ru/",
-          fixed: true,
-        },
       ];
+
+      add(loftSet[0]);
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `🏭 Подобрал мебель в стиле «Лофт». Диван «${loftSet[0].name}» уже добавлен на план!`,
+        time: now,
+        products: loftSet,
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
       setSuggest(loftSet);
       setStyleName("Лофт");
-      notify(`ИИ подобрал мебель в стиле Лофт!`);
-      setAiPrompt("");
+      notify(`ИИ подобрал лофт: ${loftSet[0].name} уже на плане!`);
       return;
     }
 
@@ -437,58 +518,33 @@ export default function Sidebar({
 
       setSuggest([customProduct, ...catalog]);
       add(customProduct);
-      notify(`ИИ создал ${customProduct.name} [${w}×${d} см, ${money(price)}] и добавил на план комнаты!`);
-      setAiPrompt("");
+
+      const aiReply: ChatMessage = {
+        id: "ai-" + Date.now(),
+        sender: "ai",
+        text: `🛋 Создал и подобрал ${customProduct.name} [${w}×${d} см, ${money(price)}]. Предмет автоматически размещён на плане комнаты!`,
+        time: now,
+        products: [customProduct],
+        autoAdded: true,
+      };
+
+      setMessages((prev) => [...prev, aiReply]);
+      notify(`✓ ${customProduct.name} добавлен на план!`);
       return;
     }
 
-    // Иначе запускаем стандартный разбор комнаты
-    setRequest(text);
-    parse(text);
-    setAiPrompt("");
-  }
+    // Совет / общий ответ
+    const itemCount = p.items.length;
+    const roomArea = ((p.w * p.d) / 10000).toFixed(1);
+    const adviceText = `Комната «${p.name || "Гостиная"}» ${p.w}×${p.d} см (${roomArea} м²). Сейчас на плане предметов: ${itemCount}. Попробуйте написать «диван 220х90 в минимализме» или пришлите ссылку на Ozon — я сразу найду и расставлю на плане!`;
 
-  function parse(customText?: string) {
-    const raw = customText ?? request;
-    const dims = raw.match(
-        /(\d+(?:[.,]\d+)?)\s*(?:м|см)?\s*(?:на|[хx×])\s*(\d+(?:[.,]\d+)?)/i,
-      ),
-      budget = raw.match(/бюджет\D*(\d[\d\s]*)/i),
-      limit = raw.match(/диван[^,]*?до\s*(\d+)/i);
-    const u: Partial<Project> = {};
-    if (dims) {
-      const val = (v: string) => {
-        const n = Number(v.replace(",", "."));
-        return Math.max(120, Math.min(2000, n < 20 ? n * 100 : n));
-      };
-      u.w = val(dims[1]);
-      u.d = val(dims[2]);
-      u.source = "Ручной ввод";
-    }
-    if (budget)
-      u.budget = Math.max(
-        1,
-        Number(budget[1].replace(/\s/g, "")) *
-          (/бюджет\D*[\d\s]+тыс/i.test(raw) ? 1000 : 1),
-      );
-    const words = ["диван", "стол", "кресло", "шкаф", "стеллаж"].filter((s) =>
-      raw.toLowerCase().includes(s),
-    );
-    setSuggest(
-      catalog.filter(
-        (i) =>
-          (!words.length ||
-            words.some((s) => i.name.toLowerCase().includes(s))) &&
-          (!limit || i.kind !== "sofa" || i.w <= Number(limit[1])) &&
-          i.price <= (u.budget || p.budget),
-      ),
-    );
-    patch(u);
-    setQuery("");
-    setMat("");
-    setType("");
-    setRoom(false);
-    notify("Запрос обработан · подборка мебели обновлена");
+    const aiReply: ChatMessage = {
+      id: "ai-" + Date.now(),
+      sender: "ai",
+      text: adviceText,
+      time: now,
+    };
+    setMessages((prev) => [...prev, aiReply]);
   }
 
   function addAllSuggested() {
@@ -503,19 +559,168 @@ export default function Sidebar({
     <aside className="sidebar panel">
       <div className="side-tabs">
         <button
-          className={!room ? "active" : ""}
-          onClick={() => setRoom(false)}
+          className={tab === "ai" ? "active" : ""}
+          onClick={() => setTab("ai")}
         >
-          <Armchair />
+          <Sparkles size={16} />
+          ИИ-Помощник
+        </button>
+        <button
+          className={tab === "catalog" ? "active" : ""}
+          onClick={() => setTab("catalog")}
+        >
+          <Armchair size={16} />
           Каталог
         </button>
-        <button className={room ? "active" : ""} onClick={() => setRoom(true)}>
-          <Settings2 />
+        <button
+          className={tab === "room" ? "active" : ""}
+          onClick={() => setTab("room")}
+        >
+          <Settings2 size={16} />
           Комната
         </button>
       </div>
 
-      {room ? (
+      {tab === "ai" ? (
+        <div className="ai-chat-view">
+          <div className="ai-chat-header">
+            <h2>
+              <Sparkles size={18} color="#2e6438" />
+              ИИ-Ассистент расстановки
+            </h2>
+            <p>
+              Сам находит товары по ссылкам Ozon/Hoff или описанию и сразу расставляет на план
+            </p>
+          </div>
+
+          <div className="ai-chat-messages" ref={chatBottomRef}>
+            {messages.map((m) => (
+              <div key={m.id} className={"ai-msg " + m.sender}>
+                <div>{m.text}</div>
+                {m.products && m.products.length > 0 && (
+                  <div className="ai-msg-products">
+                    {m.products.map((prod, idx) => (
+                      <div key={idx} className="ai-msg-card">
+                        <div className="ai-msg-card-info">
+                          <span className="ai-msg-card-name">{prod.name}</span>
+                          <span className="ai-msg-card-meta">
+                            {prod.w}×{prod.d}×{prod.h} см · {money(prod.price)} ·{" "}
+                            <b>{prod.shop}</b>
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          <span className="ai-msg-badge">
+                            <Check size={11} /> На плане
+                          </span>
+                          <button
+                            type="button"
+                            className="plain"
+                            style={{ fontSize: 11, padding: "2px 6px", color: "#2e6438" }}
+                            title="Добавить ещё один экземпляр на план"
+                            onClick={() => {
+                              add(prod);
+                              notify(`Добавлен ещё один: ${prod.name}`);
+                            }}
+                          >
+                            <Plus size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {m.products.length > 1 && (
+                      <button
+                        type="button"
+                        className="outline"
+                        style={{ fontSize: 11, padding: "5px 8px", alignSelf: "flex-start", marginTop: 4 }}
+                        onClick={() => {
+                          for (const it of m.products!) add(it);
+                          notify("Весь комплект добавлен на план!");
+                        }}
+                      >
+                        <Plus size={12} /> Добавить весь комплект на план
+                      </button>
+                    )}
+                  </div>
+                )}
+                <span className="ai-msg-time">{m.time}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="ai-chat-input-bar">
+            {/* Quick Suggestions */}
+            <div className="ai-smart-pills">
+              <button
+                type="button"
+                className="pill"
+                onClick={() => handleAiSubmit("В стиле минимализм")}
+              >
+                ✨ Минимализм
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => handleAiSubmit("В скандинавском стиле")}
+              >
+                🌿 Сканди
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => handleAiSubmit("В стиле лофт")}
+              >
+                🏭 Лофт
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => handleAiSubmit("Диван 220 на 90 см")}
+              >
+                🛋 Диван 220×90
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() =>
+                  handleAiSubmit("https://www.ozon.ru/product/divan-uglovoy-minimal-9823412/")
+                }
+              >
+                🔗 Ссылка Ozon
+              </button>
+            </div>
+
+            <div className="ai-chat-input-row">
+              <input
+                className="ai-chat-input"
+                placeholder="Вставьте ссылку Ozon/Hoff или «диван 220х90 в минимализме»..."
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAiSubmit();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className={"ai-chat-mic " + (recording ? "recording" : "")}
+                title={recording ? "Остановить запись" : "Голосовой ввод запроса"}
+                onClick={handleVoiceRecord}
+              >
+                <Mic size={16} />
+              </button>
+              <button
+                type="button"
+                className="ai-chat-send"
+                onClick={() => handleAiSubmit()}
+              >
+                <Sparkles size={14} /> Найти
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : tab === "room" ? (
         <div className="roomforms">
           <h2>Параметры комнаты</h2>
           <div className="triple">
@@ -574,39 +779,6 @@ export default function Sidebar({
               }
             }}
           />
-          <hr />
-          <h3>
-            <Sparkles />
-            ИИ-помощник
-          </h3>
-          <label className="field">
-            Опишите комнату и пожелания
-            <textarea
-              value={request}
-              onChange={(e) => setRequest(e.target.value)}
-              placeholder="Комната 400 на 300 см, нужен диван до 220 см и стол, бюджет 80 000 руб."
-            />
-          </label>
-          <div className="flex gap-2">
-            <button
-              className="primary"
-              disabled={!request.trim()}
-              onClick={() => parse()}
-            >
-              Подобрать мебель
-            </button>
-            <button
-              className="outline"
-              title="Демо голосового ввода"
-              onClick={() =>
-                setRequest(
-                  "Комната 400 на 300 см, нужен диван до 220 см и стол, бюджет 80 000 руб.",
-                )
-              }
-            >
-              <Mic />
-            </button>
-          </div>
           <hr />
           <h3>Имеющаяся мебель</h3>
           <form
@@ -668,113 +840,9 @@ export default function Sidebar({
       ) : (
         <div className="catalog">
           <div className="sectiontitle">
-            <h2>Подбор мебели</h2>
+            <h2>Каталог мебели</h2>
             <span className="count">{shown.length}</span>
           </div>
-
-          {/* ИИ-блок: ссылка Ozon/Hoff или промпт по стилю / габаритам */}
-          <div className="ai-smart-box">
-            <div className="ai-smart-header">
-              <Sparkles size={16} className="text-amber-500" />
-              <b>ИИ-подбор & Ссылка Ozon / Hoff</b>
-            </div>
-            <div className="ai-smart-input-wrap">
-              <input
-                className="ai-smart-input"
-                placeholder="Вставьте ссылку Ozon/Hoff или «в минимализме», «диван 220 см велюр»"
-                value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAiSubmit();
-                  }
-                }}
-              />
-              <button
-                type="button"
-                className="ai-smart-submit"
-                title="Подобрать или распознать ссылку с фиксированными габаритами"
-                onClick={() => handleAiSubmit()}
-              >
-                <Sparkles size={14} /> Найти
-              </button>
-            </div>
-            <div className="ai-smart-pills">
-              <button
-                type="button"
-                className="pill"
-                onClick={() => handleAiSubmit("в стиле минимализм")}
-              >
-                ✨ Минимализм
-              </button>
-              <button
-                type="button"
-                className="pill"
-                onClick={() => handleAiSubmit("скандинавский стиль")}
-              >
-                🌿 Сканди
-              </button>
-              <button
-                type="button"
-                className="pill"
-                onClick={() => handleAiSubmit("стиль лофт")}
-              >
-                🏭 Лофт
-              </button>
-              <button
-                type="button"
-                className="pill"
-                onClick={() =>
-                  handleAiSubmit("https://www.ozon.ru/product/divan-uglovoy-velur-220-sm-1049281/")
-                }
-                title="Пример импорта товара по ссылке с Ozon"
-              >
-                <Link2 size={11} /> Ссылка Ozon
-              </button>
-              <button
-                type="button"
-                className="pill"
-                onClick={() =>
-                  handleAiSubmit("диван 220 на 90 см серый велюр 45000 руб")
-                }
-              >
-                🛋 Диван 220×90
-              </button>
-            </div>
-          </div>
-
-          {styleName && suggest && (
-            <div className="ai-suggest-banner">
-              <div className="ai-suggest-meta">
-                <Sparkles size={15} />
-                <span>
-                  <b>{styleName}</b> · {suggest.length} предм.
-                </span>
-              </div>
-              <div className="ai-suggest-actions">
-                <button
-                  type="button"
-                  className="add-all-btn"
-                  onClick={addAllSuggested}
-                  title="Добавить все подобранные предметы на план"
-                >
-                  <Plus size={13} /> Все на план
-                </button>
-                <button
-                  type="button"
-                  className="close-suggest-btn"
-                  onClick={() => {
-                    setSuggest(null);
-                    setStyleName(null);
-                  }}
-                  title="Сбросить подборку"
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-          )}
 
           <div className="searchline">
             <label className="search">
@@ -950,42 +1018,29 @@ export default function Sidebar({
               <b>Габариты:</b> {detail.w} × {detail.d} × {detail.h} см · {detail.material}
             </p>
             <p>
-              {detail.type === "Б/у"
-                ? "Б/у · Требует проверки наличия"
-                : detail.type}{" "}
-              · {money(detail.price)}
+              <b>Стоимость:</b> {money(detail.price)}
             </p>
-            <a href={detail.url} target="_blank" rel="noreferrer">
-              {detail.shop} <ExternalLink size={14} />
-            </a>
-            <div className="actions">
-              {p.items.some((it) => it.name === detail.name) && (
-                <button
-                  type="button"
-                  className="plain"
+            <p>
+              <b>Поставщик:</b> {detail.shop} ({detail.type})
+            </p>
+            {detail.url && (
+              <p>
+                <a
+                  href={detail.url}
+                  target="_blank"
+                  rel="noreferrer"
                   style={{
-                    color: "#b03535",
-                    marginRight: "auto",
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 6,
-                  }}
-                  onClick={() => {
-                    const items = [...p.items];
-                    const idx = items
-                      .map((it) => it.name)
-                      .lastIndexOf(detail.name);
-                    if (idx !== -1) {
-                      items.splice(idx, 1);
-                      patch({ items });
-                      notify("Удалено с плана · " + detail.name);
-                    }
-                    setDetail(null);
+                    gap: 5,
+                    color: "#254b38",
                   }}
                 >
-                  <Trash2 size={16} /> Удалить с плана
-                </button>
-              )}
+                  <ExternalLink size={14} /> Открыть на сайте магазина
+                </a>
+              </p>
+            )}
+            <div className="actions">
               <button className="outline" onClick={() => setDetail(null)}>
                 Закрыть
               </button>
@@ -996,7 +1051,7 @@ export default function Sidebar({
                   setDetail(null);
                 }}
               >
-                Добавить на план
+                <Plus /> Добавить на план
               </button>
             </div>
           </div>

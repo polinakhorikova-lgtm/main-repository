@@ -591,9 +591,8 @@ h3 {
 }
 .board {
   height: clamp(400px, 57vh, 690px);
-  background-color: #f5f6ef;
-  background-image: radial-gradient(#b8c2b1 0.85px, transparent 0.85px);
-  background-size: 13px 13px;
+  background-color: #f4f5f0;
+  background-image: none;
   display: flex;
   flex-direction: column;
   position: relative;
