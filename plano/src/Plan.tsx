@@ -12,6 +12,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { maxRoomSize, minimumRoomSide, size, type Item, type Project } from "./model";
+import { demoRise, HomeFurniture, HomeRoomFloor } from "./HomeRoomScene";
 type Props = {
   p: Project;
   preview?: boolean;
@@ -24,7 +25,10 @@ type Props = {
   setComment: (v: boolean) => void;
   addPin: (x: number, y: number) => void;
 };
-function Drawing({ i, preview }: { i: Item; preview?: boolean }) {
+const previewOrbit = { angle: -32, tilt: 0.68, roll: 0 };
+const editorOrbit = { angle: -10, tilt: 0.68, roll: 0 };
+
+function Drawing({ i, iso }: { i: Item; iso: boolean }) {
   const { w, d, kind } = i;
   if (i.demoShape === "rug") return (
     <g fill="none" stroke="#9a786a">
@@ -34,7 +38,7 @@ function Drawing({ i, preview }: { i: Item; preview?: boolean }) {
     </g>
   );
   if (i.demoShape === "tv") return <rect width={w} height={d} rx="3" fill="#30353a" stroke="#181a1c" />;
-  if (i.demoShape === "nightstand" || (preview && kind === "cabinet")) {
+  if (i.demoShape === "nightstand" || (iso && kind === "cabinet")) {
     return <rect width={w} height={d} rx="2" fill="url(#timber)" stroke="#927653" />;
   }
   if (kind === "sofa" || kind === "chair") {
@@ -134,7 +138,7 @@ export default function Plan({
   addPin,
 }: Props) {
   const [iso, setIso] = useState(true),
-    [orbit, setOrbit] = useState({ angle: -32, tilt: 0.68, roll: 0 }),
+    [orbit, setOrbit] = useState(preview ? previewOrbit : editorOrbit),
     [zones, setZones] = useState(false),
     [zoom, setZoom] = useState(preview ? 1.25 : 1),
     [pin, setPin] = useState(""),
@@ -180,7 +184,8 @@ export default function Plan({
   const cos = Math.cos(radians);
   const rollRadians = roll * Math.PI / 180;
   const grid = Math.max(20, Math.ceil(Math.max(w, d) / 40 / 10) * 10);
-  const largestRise = Math.max(0, ...p.items.map((i) => Math.min(i.h, 200) * 0.52));
+  const tallest = Math.max(0, ...p.items.map((i) => i.h));
+  const largestRise = preview ? demoRise(tallest, tilt) : Math.min(tallest, 200) * 0.52;
   const diameter = Math.hypot(w, d) + 2 * pad;
   useEffect(() => {
     if (!preview) return;
@@ -248,8 +253,8 @@ export default function Plan({
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
   }, [preview]);
-  const frameWidth = preview ? diameter * 1.23 : diameter;
-  const frameDepth = diameter * (preview ? 1.02 : 0.9);
+  const frameWidth = preview ? diameter * 1.23 : Math.abs(cos) * w + Math.abs(sin) * d + 2 * pad;
+  const frameDepth = preview ? diameter * 1.02 : tilt * (Math.abs(sin) * w + Math.abs(cos) * d) + 2 * pad;
   const viewBox = iso
     ? `${(w - frameWidth) / 2} ${(d - frameDepth) / 2 - largestRise} ${frameWidth} ${frameDepth + largestRise}`
     : `${-pad} ${-pad} ${w + 2 * pad} ${d + 2 * pad}`;
@@ -402,15 +407,15 @@ export default function Plan({
           />
         </pattern>
       </defs>
-      <rect
+      {preview ? <HomeRoomFloor w={w} d={d} angle={angle} tilt={tilt} /> : <rect
         x="-3"
         y="-3"
         width={w + 6}
         height={d + 6}
-        fill={preview ? "url(#laminate)" : "url(#floor)"}
+        fill={iso ? "url(#laminate)" : "url(#floor)"}
         stroke="#202020"
         strokeWidth="7"
-      />
+      />}
       <path d={`M24 ${d}h${door}`} stroke="white" strokeWidth="9" />
       <path
         d={`M24 ${d}v-${door} A${door} ${door} 0 0 1 ${24 + door} ${d}Z`}
@@ -468,7 +473,7 @@ export default function Plan({
                   strokeDasharray="4 4"
                 />
               )}
-              {iso && i.demoShape !== "rug" && (
+              {iso && !preview && i.demoShape !== "rug" && (
                 <g stroke="#737767" strokeWidth="1">
                   <polygon
                     points={`0,${sideY} ${s.w},${sideY} ${s.w + hx},${sideY + hy} ${hx},${sideY + hy}`}
@@ -480,11 +485,14 @@ export default function Plan({
                   />
                 </g>
               )}
+              {preview && <g transform={`translate(${s.w / 2} ${s.d / 2}) rotate(${i.angle}) translate(${-i.w / 2} ${-i.d / 2})`}>
+                <HomeFurniture item={i} angle={angle} tilt={tilt} />
+              </g>}
               <g transform={`translate(${hx} ${hy})`}>
                 <g
                   transform={`translate(${s.w / 2} ${s.d / 2}) rotate(${i.angle}) translate(${-i.w / 2} ${-i.d / 2})`}
                 >
-                  <Drawing i={i} preview={preview} />
+                  {!preview && <Drawing i={i} iso={iso} />}
                 </g>
                 {!preview && (active || problems[i.id]) && (
                   <rect
@@ -566,7 +574,7 @@ export default function Plan({
           ))}
         </div>
       </div>}
-      <div className="board">
+      <div className={iso ? "board board--3d" : "board"}>
         {!preview && fault && (
           <div className="floatingwarning" role="status">
             <TriangleAlert />
@@ -685,9 +693,6 @@ export default function Plan({
           <g
             transform={`translate(${w / 2} ${d / 2}) scale(${zoom}) ${iso ? `rotate(${roll}) scale(1 ${tilt}) rotate(${angle})` : ""} translate(${-w / 2} ${-d / 2})`}
           >
-            {iso && !preview && (
-              <rect x="-6" y="5" width={w + 12} height={d + 6} fill="#525252" />
-            )}
             {scene}
           </g>
           {[0.28, 0.73].map((position, index) => {
@@ -736,7 +741,7 @@ export default function Plan({
             >
               <Plus />
             </button>
-            <button title="Вписать план" onClick={() => { setZoom(1); adjustOrbit(-32, 0.68); }}>
+            <button title="Вписать план" onClick={() => { setZoom(1); adjustOrbit(editorOrbit.angle, editorOrbit.tilt); }}>
               <Maximize />
             </button>
           </div>

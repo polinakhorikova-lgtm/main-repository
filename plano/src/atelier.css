@@ -426,9 +426,12 @@ main:has(.planner-workspace) .projectbar h1 {
     transition: transform 120ms ease-out;
   }
 }
+.planner-workspace .board--3d,
+.sf-home-page {
+  background: #deddd7 url("./brick-wallpaper.webp?inline") center top / cover no-repeat;
+}
 .sf-home-page {
   isolation: isolate;
-  background: #deddd7 url("./brick-wallpaper.webp?inline") center top / cover no-repeat;
 }
 .sf-wrap.sf-home {
   position: relative;

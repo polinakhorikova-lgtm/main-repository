@@ -12,7 +12,7 @@ export type Product = {
   url: string;
 };
 export type Item = Product & {
-  demoShape?: "rug" | "tv" | "nightstand";
+  demoShape?: "rug" | "tv" | "nightstand" | "plant";
   id: string;
   x: number;
   y: number;
@@ -175,13 +175,16 @@ export function homepageDemo(): Project {
     w: 570,
     d: 490,
     items: [
-      { ...makeItem(catalog[1], 135, 163), name: "Палас", w: 296, d: 203, h: 2, demoShape: "rug" },
-      { ...room.items[2], x: 26, y: 38, angle: 0, locked: false },
-      { ...room.items[0], x: 165, y: 359 },
-      { ...room.items[1], x: 222, y: 236, w: 100, d: 54, h: 44 },
-      { ...makeItem(catalog[2], 425, 183), angle: 90 },
-      { ...makeItem(catalog[3], 425, 367), name: "Тумбочка", w: 56, d: 48, h: 48, demoShape: "nightstand" },
-      { ...makeItem(catalog[4], 208, 38), name: "Телевизор", w: 130, d: 23, h: 92, demoShape: "tv" },
+      { ...makeItem(catalog[1], 137, 175), name: "Ковёр", w: 289, d: 228, h: 2, demoShape: "rug" },
+      { ...room.items[0], x: 93, y: 306, angle: 180 },
+      { ...makeItem(catalog[0], 443, 138), name: "Двухместный диван", w: 167, d: 79, h: 72, angle: 90 },
+      { ...room.items[1], x: 231, y: 233, w: 113, d: 67, h: 41 },
+      { ...makeItem(catalog[2], 98, 124), angle: 270 },
+      { ...makeItem(catalog[3], 55, 241), name: "Приставной столик", w: 46, d: 43, h: 48, demoShape: "nightstand" },
+      { ...makeItem(catalog[4], 352, 36), name: "Телевизор", w: 147, d: 37, h: 102, demoShape: "tv" },
+      { ...makeItem(catalog[1], 28, 50), name: "Растение у окна", w: 42, d: 42, h: 119, demoShape: "plant" },
+      { ...makeItem(catalog[1], 490, 66), name: "Растение в углу", w: 44, d: 44, h: 129, demoShape: "plant" },
+      { ...makeItem(catalog[1], 343, 376), name: "Растение у дивана", w: 39, d: 39, h: 88, demoShape: "plant" },
     ],
   };
 }
